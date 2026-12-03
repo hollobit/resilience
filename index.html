@@ -485,7 +485,7 @@ h2:hover .anc,h3:hover .anc,h4:hover .anc,.anc:focus{opacity:1}
 .kpi-c.st-progress,td.st-progress{background:var(--wash);font-weight:600}
 .kpi-c.st-met,td.st-met{background:var(--ink-2);color:var(--panel)}
 td.st-base,td.st-stall{color:var(--ink-2)}
-.tr-wrap{display:grid;grid-template-columns:minmax(320px,560px) 1fr;gap:18px;align-items:start}
+.tr-wrap{display:grid;grid-template-columns:minmax(340px,640px) 1fr;gap:18px;align-items:start}
 @media (max-width:900px){.tr-wrap{grid-template-columns:1fr}}
 .tr-radar .ring{fill:none;stroke:var(--rule)}
 .tr-radar .ring-l{font-size:10px;fill:var(--ink-3)}
@@ -1868,7 +1868,7 @@ function renderThreats(){
   $('#trNote').textContent=`위협 ${T.length}개 · 분류 ${C.length}개. 안쪽 고리일수록 현실이 된 위협입니다(국내 발생 → 해외 발생 → 시연·연구 → 전망). 점 크기는 영향, 진하기는 발생 가능성(분석자 판단). 점을 누르면 오른쪽에 설명이 나옵니다.`;
   // 레이더
   const box=$('#trRadar'); box.replaceChildren(); const S=560, cx=S/2, cy=S/2, R0=40, RW=(S/2-70-R0)/R.length;
-  const svg=sv('svg',{viewBox:`0 0 ${S} ${S}`,width:'100%',class:'tr-radar'+(TR.sel?' sel':''),role:'img','aria-label':'위협 레이더'},box);
+  const svg=sv('svg',{viewBox:`-100 -24 ${S+200} ${S+48}`,width:'100%',class:'tr-radar'+(TR.sel?' sel':''),role:'img','aria-label':'위협 레이더'},box);
   R.forEach((r,i)=>{ sv('circle',{cx,cy,r:R0+RW*(i+1),class:'ring'},svg); const t=sv('text',{x:cx+4,y:cy-(R0+RW*(i+1))+12,class:'ring-l'},svg); t.textContent=r.name; });
   const n=C.length; C.forEach((c,i)=>{ const a0=-Math.PI/2+i*2*Math.PI/n; sv('line',{x1:cx+R0*Math.cos(a0),y1:cy+R0*Math.sin(a0),x2:cx+(R0+RW*R.length)*Math.cos(a0),y2:cy+(R0+RW*R.length)*Math.sin(a0),class:'spoke'},svg);
     const am=a0+Math.PI/n, lr=R0+RW*R.length+16; const tx=sv('text',{x:cx+lr*Math.cos(am),y:cy+lr*Math.sin(am)+4,'text-anchor':Math.abs(Math.cos(am))<0.3?'middle':(Math.cos(am)>0?'start':'end'),class:'cat-l'+(TR.cat===c.id?' on':'')},svg); tx.textContent=c.name; tx.style.cursor='pointer'; tx.addEventListener('click',()=>{ TR.cat=TR.cat===c.id?'all':c.id; TR.sel=null; renderThreats(); }); });
