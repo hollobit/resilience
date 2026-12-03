@@ -1857,6 +1857,7 @@ const TR_SEC={telecom:'통신',aidc:'AI 데이터센터',power:'전력',health:'
 function trOk(t){ const q=TR.q; return (TR.cat==='all'||t.category===TR.cat)&&(TR.ring==='all'||t.ring===TR.ring)&&(TR.sector==='all'||(t.sectors||[]).includes(TR.sector))&&(!q||[t.name_ko,t.name_en,t.desc_ko,t.mechanism_ko,(t.frameworks||[]).map(f=>f.name).join(' ')].join(' ').toLowerCase().includes(q)); }
 function renderThreats(){
   const bt=$('#beyondText'); if(bt&&!bt.dataset.b){ bt.dataset.b=1; bt.innerHTML=DATA.text?.beyond||''; }
+  const rt=$('#rtresText'); if(rt&&!rt.dataset.b){ rt.dataset.b=1; rt.innerHTML=DATA.text?.rtres||''; }
   const D=DATA.threats; if(!$('#trRadar')) return; if(!D){ ['trRadar','trList','trUnacc','trInc','trFind'].forEach(i=>$('#'+i)?.closest('.panel')?.setAttribute('hidden','')); return; }
   const C=D.categories, R=D.rings, T=D.threats; const cn=Object.fromEntries(C.map(c=>[c.id,c.name])), rn=Object.fromEntries(R.map(r=>[r.id,r.name]));
   seg('#trCat',[['all','전체'],...C.map(c=>[c.id,c.name])],()=>TR.cat,v=>{TR.cat=v; TR.sel=null; renderThreats();});
