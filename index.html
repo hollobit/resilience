@@ -240,6 +240,17 @@ details.more-text[open] summary{margin-bottom:8px}
 .gterm p{margin:8px 0 0;font-size:13.5px;line-height:1.65;max-width:90ch}
 .gterm p.orig,.gterm p.alt{font-size:12.5px;color:var(--ink-2)}
 .gterm .lab{font-size:11px;font-weight:700;color:var(--ink-3);margin-right:6px}
+.gdef{border-left:2px solid var(--grid);padding-left:12px;margin-top:10px}
+.onto-wrap{overflow-x:auto}
+.onto{min-width:980px}
+.onto svg{width:100%;height:auto;display:block;color:var(--ink)}
+.onto-node:focus{outline:none}
+.onto-node:focus rect{stroke-width:2.4}
+.onto-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink-2)}
+.onto-legend .lg{display:inline-flex;align-items:center;gap:4px}
+.onto-info{border-top:1px solid var(--grid);margin-top:10px;padding-top:10px;font-size:13.5px;line-height:1.6}
+.gdef .ghd{font-size:12px;color:var(--ink-3);margin:0}
+.gdef .ghd .chip{margin-right:4px}
 @media (max-width:760px){.tiles.t3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.tiles.t3{grid-template-columns:1fr}}
 .tile{border:1px solid var(--rule);border-radius:6px;padding:10px 12px;display:grid;gap:2px;min-width:0}
@@ -372,6 +383,37 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
 .cra-row .code{font-family:var(--f-data);font-size:11.5px;overflow-wrap:anywhere}
 @media (max-width:560px){.cra-row{grid-template-columns:1fr auto}.cra-row .code{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.kcmp{width:100%;border-collapse:collapse;font-size:12.5px;min-width:980px}
+.kcmp th{font-size:11.5px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);color:var(--ink-2);white-space:nowrap}
+.kcmp td{vertical-align:top;padding:8px;border-bottom:1px solid var(--rule);line-height:1.55}
+.kcmp td:first-child{font-weight:600;white-space:nowrap}
+.kcmp td.gapc{background:var(--wash);}
+.refs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.refs button{all:unset;cursor:pointer;font-size:11px;padding:1px 6px;border:1px solid var(--rule);border-radius:3px;color:var(--ink-2);white-space:nowrap}
+.refs button:hover,.refs button:focus-visible{border-color:var(--ink);color:var(--ink)}
+.kl-list{padding:4px 16px 16px}
+.kl-art{border-bottom:1px solid var(--rule);padding:2px 0}
+.kl-art>summary{cursor:pointer;padding:8px 0;list-style:none;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.kl-art>summary::-webkit-details-marker{display:none}
+.kl-art .lw{font-size:11.5px;color:var(--ink-3);min-width:150px}
+.kl-art .no{font-weight:600}
+.kl-art .tg{font-size:10.5px;color:var(--ink-3);border:1px solid var(--rule);border-radius:3px;padding:0 4px}
+.kl-art .body{font-size:13px;line-height:1.7;padding:0 0 12px;white-space:normal;color:var(--ink-2)}
+.kl-art mark{background:var(--wash);color:var(--ink);font-weight:600}
+.kl-art.hit{outline:2px solid var(--ink);outline-offset:2px}
+.simpair{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12.5px;line-height:1.6;color:var(--ink-2);padding:6px 0 10px}
+@media (max-width:720px){.simpair{grid-template-columns:1fr}}
+.lvl{font-size:10.5px;font-weight:600;border:1px solid var(--ink);border-radius:3px;padding:0 5px;margin-left:6px}
+.lvl.mid{border-color:var(--ink-3);color:var(--ink-3)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:12.5px;line-height:1.6;margin-top:6px}
+.kv dt{color:var(--ink-3)}
+.kv dd{margin:0}
+.gap-item{padding:12px 0;border-bottom:1px solid var(--grid);font-size:13.5px}
+.gap-item:last-child{border-bottom:0}
+.gap-item>summary{cursor:pointer}
+.gap-item .gt{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
+.gap-item .gd{margin:6px 0 0;color:var(--ink-2);line-height:1.65}
 </style>
 
 <div class="wrap">
@@ -425,6 +467,8 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
   </div>
   <details class="panel pad more-text"><summary>비용·난이도 추정 방법과 근거</summary><div class="prose" id="costText"></div></details>
 </section>
+
+
 
 
 
@@ -1773,36 +1817,218 @@ function renderResCost(){ const t=$('#resCost'); if(!t) return; t.replaceChildre
 
 /* ---------- 개념과 용어 ---------- */
 const GLOSS_CAT=[['all','전체'],['core','복원력 기본'],['continuity','업무연속성·복구'],['incident','사고·대응'],['framework','프레임워크 기능'],['vulnerability-supply','취약점·공급망'],['architecture','보안 구조'],['ai-security','AI 보안'],['law-eu','EU 법'],['law-kr','한국 법'],['metrics-other','지표·기타']];
-const GLOSS_F={cat:'all',pub:'all',q:''};
+const GLOSS_KIND=[['all','전체'],['standard','표준'],['guideline','정부 지침'],['law','법령'],['industry','업계']];
+const KIND_RANK={standard:0,'standard-glossary':0,guideline:1,law:2,industry:3};
+const kindOf=g=>g.source?.kind==='standard-glossary'?'standard':(g.source?.kind||'guideline');
+const GLOSS_F={cat:'all',kind:'all',pub:'all',q:'',limit:100};
 function renderGlossary(){ const box=$('#glossList'); if(!box) return;
   const G=DATA.glossary||[];
-  const intro=$('#glossIntro'); if(intro){ intro.replaceChildren(); const pubs={}; for(const g of G){ const p=g.source?.publisher||'기타'; pubs[p]=(pubs[p]||0)+1; }
-    h('p',{style:'margin:0'},intro,G.length?`용어 ${G.length}개. 출처별로 ${Object.entries(pubs).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+' '+n).join(', ')}입니다. 모두 원문과 대조했고 영어 원문은 그대로 옮겼습니다(한국 법령은 조문 그대로). 공식 정의가 없는 용어는 그 문서에서 가장 가까운 공식 문구를 쓰고 '공식 정의 없음' 표시를 붙였습니다. ISO 22300 등 ISO 표준의 정의는 원문(OBP)을 대조하지 못해 아직 싣지 않았습니다. 번역은 분석자가 했으며 법적 효력은 원문에 있습니다.`:'용어집을 준비하고 있습니다.'); }
+  const intro=$('#glossIntro'); if(intro&&!intro.dataset.done){ intro.dataset.done='1'; intro.replaceChildren();
+    const nk=k=>G.filter(g=>kindOf(g)===k).length, nc=new Set(G.map(g=>g.concept||g.id)).size;
+    const pubs={}; for(const g of G){ const p=g.source?.publisher||'기타'; pubs[p]=(pubs[p]||0)+1; }
+    h('p',{style:'margin:0'},intro,G.length?`개념 ${nc}개, 정의 ${G.length}개입니다. 표준 ${nk('standard')} · 정부 지침 ${nk('guideline')} · 법령 ${nk('law')} · 업계 ${nk('industry')}. 출처별로 ${Object.entries(pubs).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+' '+n).join(', ')}입니다.`:'용어집을 준비하고 있습니다.');
+    h('p',{class:'note',style:'margin:6px 0 0'},intro,'모든 정의는 원문과 대조했습니다. 영어 정의는 원문 그대로(ISO·ISO/IEC·IEC 표준과 IEC 용어사전 Electropedia 포함), 한국 법령은 조문 그대로 옮기고 조항 번호를 달았습니다. 원문 대신 요지만 적은 항목은 \'요지\'로 표시했습니다. 공식 정의가 없는 용어는 가장 가까운 공식 문구를 쓰고 \'공식 정의 없음\'을 붙였습니다. 번역은 분석자가 했으며 효력은 원문에 있습니다.'); }
   if(!G.length){ box.replaceChildren(); return; }
-  const cats=GLOSS_CAT.filter(([k])=>k==='all'||G.some(g=>g.category===k));
-  seg('#glossCat',cats,()=>GLOSS_F.cat,v=>{GLOSS_F.cat=v; renderGlossary();});
-  const pubList=[['all','전체'],...[...new Set(G.map(g=>g.source?.publisher||'기타'))].map(p=>[p,p])];
-  seg('#glossPub',pubList,()=>GLOSS_F.pub,v=>{GLOSS_F.pub=v; renderGlossary();});
-  const qi=$('#glossQ'); if(qi&&!qi.dataset.bound){ qi.dataset.bound='1'; let tq; qi.addEventListener('input',e=>{ clearTimeout(tq); tq=setTimeout(()=>{ GLOSS_F.q=e.target.value.trim().toLowerCase(); renderGlossary(); },150); }); }
+  seg('#glossCat',GLOSS_CAT.filter(([k])=>k==='all'||G.some(g=>g.category===k)),()=>GLOSS_F.cat,v=>{GLOSS_F.cat=v; GLOSS_F.limit=100; renderGlossary();});
+  seg('#glossKind',GLOSS_KIND.filter(([k])=>k==='all'||G.some(g=>kindOf(g)===k)),()=>GLOSS_F.kind,v=>{GLOSS_F.kind=v; GLOSS_F.limit=100; renderGlossary();});
+  const ps=$('#glossPub'); if(ps&&!ps.dataset.bound){ ps.dataset.bound='1'; ps.replaceChildren(); h('option',{value:'all'},ps,'출처 전체');
+    const cnt={}; G.forEach(g=>{ const p=g.source?.publisher||'기타'; cnt[p]=(cnt[p]||0)+1; });
+    Object.entries(cnt).sort((a,b)=>b[1]-a[1]).forEach(([p,n])=>h('option',{value:p},ps,`${p} (${n})`)); ps.addEventListener('change',e=>{ GLOSS_F.pub=e.target.value; renderGlossary(); }); }
+  const qi=$('#glossQ'); if(qi&&!qi.dataset.bound){ qi.dataset.bound='1'; let tq; qi.addEventListener('input',e=>{ clearTimeout(tq); tq=setTimeout(()=>{ GLOSS_F.q=e.target.value.trim().toLowerCase(); GLOSS_F.limit=100; renderGlossary(); },150); }); }
   const q=GLOSS_F.q;
-  const L=G.filter(g=>(GLOSS_F.cat==='all'||g.category===GLOSS_F.cat)&&(GLOSS_F.pub==='all'||(g.source?.publisher||'기타')===GLOSS_F.pub)&&(!q||[g.term_ko,g.term_en,g.abbr,g.definition_ko,g.definition_en].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>(GLOSS_CAT.findIndex(c=>c[0]===a.category)-GLOSS_CAT.findIndex(c=>c[0]===b.category))||a.term_ko.localeCompare(b.term_ko,'ko'));
-  $('#glossCount').textContent=`${L.length} / ${G.length}`;
-  box.replaceChildren(); if(!L.length){ box.append(h('p',{class:'note',style:'padding:14px'},null,'조건에 맞는 용어가 없습니다.')); return; }
-  for(const g of L){ const d=h('details',{class:'gterm'},box); const sm=h('summary',null,d);
-    h('b',null,sm,g.term_ko); h('span',{class:'en'},sm,g.term_en+(g.abbr&&!g.term_en.includes(g.abbr)?` (${g.abbr})`:''));
-    if(g.closest) h('span',{class:'chip',title:'이 문서에 공식 정의가 없어 가장 가까운 공식 문구를 옮겼습니다'},sm,'공식 정의 없음');
-    const src=g.source||{}; h('span',{class:'src'},sm,[src.publisher,(src.doc||'').replace(/\s*\(.*\)$/,'')].filter(Boolean).join(' '));
-    h('p',{class:'ko'},d,g.definition_ko||'');
-    if(g.definition_en){ const p=h('p',{class:'orig'},d); h('span',{class:'lab'},p,g.paraphrase?'원문 요지':'원문'); p.append(g.definition_en); }
-    const cite=h('p',{class:'note'},d); cite.append('출처: '+[src.publisher,src.doc,src.section].filter(Boolean).join(', ')+(src.year?` (${src.year})`:'')+' ');
-    if(/^https?:\/\//.test(src.url||'')) h('a',{href:src.url,target:'_blank',rel:'noopener'},cite,'원문 보기');
-    for(const a of (g.alternates||[])){ const p=h('p',{class:'alt'},d); h('span',{class:'lab'},p,a.doc||'다른 정의'); p.append(a.text||''); }
-    if(g.note_ko) h('p',{class:'note'},d,g.note_ko);
+  const ok=g=>(GLOSS_F.cat==='all'||g.category===GLOSS_F.cat)&&(GLOSS_F.kind==='all'||kindOf(g)===GLOSS_F.kind)&&(GLOSS_F.pub==='all'||(g.source?.publisher||'기타')===GLOSS_F.pub)&&(!q||[g.term_ko,g.term_en,g.abbr,g.definition_ko,g.definition_en,g.source?.doc].join(' ').toLowerCase().includes(q));
+  // 같은 개념끼리 묶는다. 묶음의 대표는 표준 → 정부 지침 → 법령 → 업계 순
+  const groups=new Map(); for(const g of G){ const k=g.concept||g.id; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(g); }
+  const rows=[]; let nDef=0;
+  for(const [k,L] of groups){ const hit=L.filter(ok); if(!hit.length) continue; nDef+=hit.length;
+    hit.sort((a,b)=>(KIND_RANK[a.source?.kind]??9)-(KIND_RANK[b.source?.kind]??9)||(b.source?.year||0)-(a.source?.year||0)); rows.push({k,L:hit}); }
+  const catIdx=c=>GLOSS_CAT.findIndex(x=>x[0]===c);
+  rows.sort((a,b)=>(catIdx(a.L[0].category)-catIdx(b.L[0].category))||a.L[0].term_ko.localeCompare(b.L[0].term_ko,'ko'));
+  $('#glossCount').textContent=`개념 ${rows.length} · 정의 ${nDef} / ${G.length}`;
+  box.replaceChildren(); if(!rows.length){ box.append(h('p',{class:'note',style:'padding:14px'},null,'조건에 맞는 용어가 없습니다.')); return; }
+  const KLAB={standard:'표준',guideline:'정부 지침',law:'법령',industry:'업계'};
+  for(const {L} of rows.slice(0,GLOSS_F.limit)){ const top=L[0]; const d=h('details',{class:'gterm'},box); const sm=h('summary',null,d);
+    h('b',null,sm,top.term_ko.replace(/\((CRA|NIS2|EU AI법|기반보호법)\)$/,''));
+    h('span',{class:'en'},sm,top.term_en+(top.abbr&&!top.term_en.includes(top.abbr)?` (${top.abbr})`:''));
+    const srcs=[...new Set(L.map(g=>g.source?.publisher||'기타'))]; h('span',{class:'src'},sm,L.length>1?`정의 ${L.length}개 · ${srcs.join(', ')}`:[top.source?.publisher,(top.source?.doc||'').replace(/\s*\(.*\)$/,'')].filter(Boolean).join(' '));
+    for(const g of L){ const blk=h('div',{class:'gdef'},d); const src=g.source||{};
+      const hd=h('p',{class:'ghd'},blk); h('span',{class:'chip'},hd,KLAB[kindOf(g)]||''); hd.append(' '+[src.publisher,src.doc,src.section].filter(Boolean).join(' · ')+(src.year?` (${src.year})`:''));
+      if(L.length>1&&g.term_ko!==top.term_ko) hd.append(` — 「${g.term_ko}」`);
+      if(g.closest) h('span',{class:'chip',title:'이 문서에 공식 정의가 없어 가장 가까운 공식 문구를 옮겼습니다'},hd,'공식 정의 없음');
+      if(g.paraphrase) h('span',{class:'chip',title:'원문 대신 요지를 적었습니다'},hd,'요지');
+      h('p',{class:'ko'},blk,g.definition_ko||'');
+      if(g.definition_en){ const p=h('p',{class:'orig'},blk); h('span',{class:'lab'},p,g.paraphrase?'원문 요지':'원문'); p.append(g.definition_en); }
+      for(const a of (g.alternates||[])){ const p=h('p',{class:'alt'},blk); h('span',{class:'lab'},p,a.doc||'다른 정의'); p.append(a.text||''); }
+      const nt=h('p',{class:'note'},blk); if(g.note_ko) nt.append(g.note_ko+' '); if(/^https?:\/\//.test(src.url||'')) h('a',{href:src.url,target:'_blank',rel:'noopener'},nt,'원문 보기'); }
   }
+  if(rows.length>GLOSS_F.limit){ const m=h('div',{class:'more'},box); h('button',{type:'button',class:'btn',onclick:()=>{ GLOSS_F.limit+=200; renderGlossary(); }},m,`더 보기 (${rows.length-GLOSS_F.limit}개 남음)`); h('button',{type:'button',class:'btn',onclick:()=>{ GLOSS_F.limit=99999; renderGlossary(); }},m,'전체 보기'); }
 }
+/* ---------- 용어 온톨로지 맵 ---------- */
+const ONTO_STYLE={is_a:{dash:'',w:1.5,name:'하위 개념'},part_of:{dash:'2 3',w:1.4,name:'구성 요소'},causes:{dash:'7 4',w:1.4,name:'원인·결과'},acts_on:{dash:'4 2 1 2',w:1.3,name:'대응·작용'},measures:{dash:'1 3',w:1.6,name:'측정·기준'}};
+let ONTO_SEL=null;
+function glossFocus(term){ GLOSS_F.cat='all'; GLOSS_F.kind='all'; GLOSS_F.pub='all'; GLOSS_F.q=term.toLowerCase(); const qi=$('#glossQ'); if(qi) qi.value=term; const ps=$('#glossPub'); if(ps) ps.value='all'; renderGlossary();
+  const d=$('#glossList .gterm'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } }
+function renderOntology(){ const box=$('#ontoMap'); const O=DATA.ontology; if(!box) return; if(!O){ box.closest('.panel').hidden=true; return; }
+  box.replaceChildren(); const G=DATA.glossary||[];
+  const byC=new Map(); for(const g of G){ const k=g.concept||g.id; if(!byC.has(k)) byC.set(k,[]); byC.get(k).push(g); }
+  const W=1200, CW=W/5, NW=196, NH=22, GAP=6, HEAD=30;
+  const grp=Object.fromEntries(O.groups.map(g=>[g.id,{...g,nodes:[]}])); for(const n of O.nodes) grp[n.group]?.nodes.push(n);
+  const rowH=[0,1].map(r=>Math.max(...O.groups.filter(g=>g.row===r).map(g=>grp[g.id].nodes.length))*(NH+GAP)+HEAD+14);
+  const rowY=[8, 8+rowH[0]+26]; const H=rowY[1]+rowH[1]+8;
+  const pos={}; for(const g of Object.values(grp)){ g.nodes.forEach((n,i)=>{ pos[n.id]={x:g.col*CW+(CW-NW)/2, y:rowY[g.row]+HEAD+i*(NH+GAP), col:g.col, row:g.row, n}; }); }
+  const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'복원력 용어 온톨로지: 개념 '+O.nodes.length+'개와 관계 '+O.edges.length+'개'},box);
+  const defs=sv('defs',null,svg); const mk=sv('marker',{id:'ontoArrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'},defs); sv('path',{d:'M0,0 L10,5 L0,10 z',fill:'currentColor'},mk);
+  for(const g of Object.values(grp)){ const x=g.col*CW+6, y=rowY[g.row], hh=g.nodes.length*(NH+GAP)+HEAD+6;
+    sv('rect',{x,y,width:CW-12,height:hh,rx:8,fill:'none',stroke:'currentColor','stroke-opacity':.15},svg);
+    const t=sv('text',{x:x+12,y:y+19,'font-size':12,'font-weight':700,fill:'currentColor','fill-opacity':.6},svg); t.textContent=g.name; }
+  const eg=sv('g',{class:'onto-edges'},svg); const lg=sv('g',{class:'onto-labels'},svg); const ng=sv('g',{class:'onto-nodes'},svg);
+  const E=O.edges.filter(e=>pos[e.s]&&pos[e.t]);
+  const sameK={}; const els=E.map(e=>{ const a=pos[e.s], b=pos[e.t]; let d, mx, my, anc='middle';
+    if(a.col!==b.col){ const r=b.col>a.col; const sx=a.x+(r?NW:0), tx=b.x+(r?0:NW), sy=a.y+NH/2, ty=b.y+NH/2, c=(tx-sx)/2; d=`M${sx},${sy} C${sx+c},${sy} ${tx-c},${ty} ${tx},${ty}`; mx=(sx+tx)/2; my=(sy+ty)/2; }
+    else { const k=sameK[a.n.group]=(sameK[a.n.group]||0)+1; const sx=a.x+NW, tx=b.x+NW, sy=a.y+NH/2, ty=b.y+NH/2, bx=sx+10+(k%4)*5+Math.min(16,Math.abs(ty-sy)*0.08); d=`M${sx},${sy} C${bx},${sy} ${bx},${ty} ${tx},${ty}`; mx=sx+4; my=(sy+ty)/2+4; anc='start'; }
+    const st=ONTO_STYLE[e.type]||ONTO_STYLE.acts_on;
+    const p=sv('path',{d,fill:'none',stroke:'currentColor','stroke-width':st.w,'stroke-dasharray':st.dash,'stroke-opacity':.2,'marker-end':'url(#ontoArrow)'},eg);
+    const tl=sv('text',{x:mx,y:my-3,'font-size':11,'text-anchor':anc,fill:'currentColor',stroke:'var(--panel)','stroke-width':3.5,'paint-order':'stroke','stroke-linejoin':'round',visibility:'hidden',class:'onto-lab'},lg); tl.textContent=e.label||st.name;
+    return {e,p,tl}; });
+  const nodeEls={};
+  for(const [id,P] of Object.entries(pos)){ const has=byC.has(id); const g=sv('g',{class:'onto-node',tabindex:0,role:'button','aria-label':P.n.label+(has?'':' (용어집 정의 없음)'),transform:`translate(${P.x},${P.y})`,style:'cursor:pointer'},ng);
+    sv('rect',{width:NW,height:NH,rx:11,fill:'var(--panel, #fff)',stroke:'currentColor','stroke-opacity':has?.55:.35,'stroke-dasharray':has?'':'3 3'},g);
+    const t=sv('text',{x:NW/2,y:NH/2+4,'font-size':12,'text-anchor':'middle',fill:'currentColor','fill-opacity':has?1:.55},g); t.textContent=P.n.label;
+    const n=byC.get(id)?.length||0; if(n>1){ const c=sv('text',{x:NW-9,y:NH/2+4,'font-size':10,'text-anchor':'end',fill:'currentColor','fill-opacity':.5},g); c.textContent=n; }
+    const pick=()=>{ ONTO_SEL=ONTO_SEL===id?null:id; paint(); info(); };
+    g.addEventListener('click',pick); g.addEventListener('keydown',ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); pick(); } });
+    g.addEventListener('mouseenter',()=>{ if(!ONTO_SEL) paint(id); }); g.addEventListener('mouseleave',()=>{ if(!ONTO_SEL) paint(); });
+    nodeEls[id]=g; }
+  function paint(hov){ const f=ONTO_SEL||hov; const nb=new Set(f?[f]:[]);
+    for(const x of els){ const on=f&&(x.e.s===f||x.e.t===f); if(on){ nb.add(x.e.s); nb.add(x.e.t); }
+      x.p.setAttribute('stroke-opacity',f?(on?.95:.06):.2); x.tl.setAttribute('visibility',on?'visible':'hidden'); }
+    for(const [id,g] of Object.entries(nodeEls)){ g.style.opacity=f&&!nb.has(id)?.3:1; g.querySelector('rect').setAttribute('stroke-width',id===f?2.2:1); } }
+  const lab=id=>pos[id]?.n.label||id;
+  function info(){ const ib=$('#ontoInfo'); if(!ib) return; ib.replaceChildren();
+    if(!ONTO_SEL){ h('p',{class:'note',style:'margin:0'},ib,'개념을 누르면 관계와 대표 정의가 여기에 나옵니다. 숫자는 그 개념의 정의 개수입니다.'); return; }
+    const id=ONTO_SEL, L=(byC.get(id)||[]).slice().sort((a,b)=>(KIND_RANK[a.source?.kind]??9)-(KIND_RANK[b.source?.kind]??9));
+    const hd=h('p',{style:'margin:0 0 6px'},ib); h('b',null,hd,lab(id)); if(L[0]) hd.append(' · '+L[0].term_en);
+    if(L[0]){ h('p',{style:'margin:0 0 6px'},ib,L[0].definition_ko); h('p',{class:'note',style:'margin:0 0 8px'},ib,'대표 정의: '+[L[0].source?.publisher,L[0].source?.doc,L[0].source?.section].filter(Boolean).join(', ')+(L.length>1?` · 다른 정의 ${L.length-1}개`:'')); }
+    else h('p',{class:'note',style:'margin:0 0 8px'},ib,'용어집에 아직 정의가 없습니다(표준 원문 조사 중).');
+    const ul=h('ul',{style:'margin:0;padding-left:18px'},ib);
+    for(const x of els){ if(x.e.s===id) h('li',null,ul,`${lab(id)} → ${x.e.label} → ${lab(x.e.t)}`); else if(x.e.t===id) h('li',null,ul,`${lab(x.e.s)} → ${x.e.label} → ${lab(id)}`); }
+    if(L[0]) h('button',{type:'button',class:'btn',style:'margin-top:8px',onclick:()=>glossFocus(L[0].term_en||L[0].term_ko)},ib,'용어집에서 모든 정의 보기'); }
+  const leg=$('#ontoLegend'); if(leg){ leg.replaceChildren(); for(const [k,st] of Object.entries(ONTO_STYLE)){ const s2=h('span',{class:'lg'},leg); const ls=sv('svg',{width:34,height:10,'aria-hidden':'true'},s2); sv('line',{x1:1,y1:5,x2:33,y2:5,stroke:'currentColor','stroke-width':st.w+.4,'stroke-dasharray':st.dash},ls); s2.append(' '+st.name); }
+    const s3=h('span',{class:'lg'},leg); s3.append('점선 테두리 = 용어집에 정의 없음'); }
+  paint(); info();
+}
+
+/* ---------- 국내 법령·가이드라인 ---------- */
+const KL={law:'all',theme:'all',q:'',limit:40,open:null,sim:'all'};
+const klLawOf=id=>(DATA.krLaws?.laws||[]).find(l=>l.id===id);
+const klArt=id=>(DATA.krLaws?.articles||[]).find(a=>a.id===id);
+function klLabel(id){ const [law,no]=id.split(':'); const l=klLawOf(law); return (l?l.name:law)+' '+no; }
+function klRefs(parent, ids){ if(!ids||!ids.length) return; const r=h('div',{class:'refs'},parent); for(const id of ids){ const a=klArt(id); h('button',{type:'button',title:a?a.title:'',onclick:()=>klFocus(id)},r,klLabel(id)); } }
+function klFocus(id){ const a=klArt(id); if(!a) return; KL.law='all'; KL.theme='all'; KL.q=''; KL.open=id; KL.limit=40; const q=$('#klQ'); if(q) q.value=''; $('#klLaw').value='all'; $('#klTheme').value='all'; renderKLList(); const el=document.getElementById('kl-'+id); if(el){ el.open=true; el.classList.add('hit'); el.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>el.classList.remove('hit'),2400); } }
+function klMark(parent, text, q){ if(!q){ parent.textContent=text; return; } const low=text.toLowerCase(); let i=0, k; while((k=low.indexOf(q,i))>=0){ parent.append(text.slice(i,k)); h('mark',null,parent,text.slice(k,k+q.length)); i=k+q.length; } parent.append(text.slice(i)); }
+function renderKL(){
+  const D=DATA.krLaws, A=DATA.krLawAnalysis; if(!D||!$('#klLaws')) return;
+  const cnt={}; D.articles.forEach(a=>cnt[a.law]=(cnt[a.law]||0)+1);
+  const t=$('#klLaws'); t.replaceChildren(); const hr=h('tr',null,h('thead',null,t)); for(const c of ['법령','종류','분야','현행 판','시행일','조문','원문']) h('th',null,hr,c);
+  const tb=h('tbody',null,t);
+  for(const l of D.laws){ const r=h('tr',null,tb); const td=h('td',null,r); h('b',null,td,l.name); if(l.full) h('div',{class:'note'},td,l.full); h('td',null,r,l.kind); h('td',null,r,l.field); h('td',{class:'note'},r,l.version||''); h('td',null,r,l.effective); h('td',null,r,String(cnt[l.id]||0)); const tu=h('td',null,r); h('a',{href:l.url,target:'_blank',rel:'noopener'},tu,'국가법령정보센터'); }
+  $('#klLawNote').textContent=`법령 ${D.laws.length}건, 조문 ${D.articles.length}개(부칙·삭제 조문 제외). 법제처 국가법령정보센터 현행 원문을 ${fmtD(D._meta.built)}에 받았습니다. 국가정보보안기본지침 원문은 공개되지 않아 사이버안보 업무규정과 국가데이터처 정보보안 기본지침으로 대신했습니다. 방송통신발전기본법(통신재난)·재해경감법·전자정부법은 아직 넣지 않았습니다.`;
+  if(A){
+    const c=$('#klCmp'); c.replaceChildren(); const ch=h('tr',null,h('thead',null,c)); for(const x of ['단계','재난·안전','사이버보안','분야별(금융)','AI','빈칸']) h('th',null,ch,x);
+    const cb=h('tbody',null,c);
+    for(const p of A.phases){ const r=h('tr',null,cb); h('td',null,r,p.name); for(const k of ['disaster','cyber','sector','ai']){ const td=h('td',null,r); h('div',null,td,p[k].text); klRefs(td,p[k].refs); } h('td',{class:'gapc'},r,p.gap); }
+    const card=(box,title,lvl)=>{ const d=h('div',{class:'gap-item'},box); const hd=h('div',{class:'gt'},d); h('b',null,hd,title); if(lvl) h('span',{class:'lvl'+(lvl==='high'?'':' mid')},hd,lvl==='high'?'시급':'중요'); return d; };
+    const g=$('#klGaps'); g.replaceChildren();
+    for(const x of A.gaps){ const d=card(g,x.title,x.level); h('p',{class:'gd'},d,x.why); const kv=h('dl',{class:'kv'},d); h('dt',null,kv,'국내 근거'); klRefs(h('dd',null,kv),x.kr); h('dt',null,kv,'해외 대응'); h('dd',null,kv,x.intl); h('dt',null,kv,'고칠 수단'); h('dd',null,kv,x.fix); }
+    const L=$('#klLinks'); L.replaceChildren();
+    for(const x of A.links){ const d=card(L,x.title); const kv=h('dl',{class:'kv'},d); h('dt',null,kv,'지금'); h('dd',null,kv,x.now); h('dt',null,kv,'연계 방안'); h('dd',null,kv,x.need); h('dt',null,kv,'수단'); h('dd',null,kv,x.level); h('dt',null,kv,'조문'); klRefs(h('dd',null,kv),x.refs); }
+    const I=$('#klAi'); I.replaceChildren();
+    for(const x of A.ai){ const d=card(I,x.title); h('p',{class:'gd'},d,x.text); const kv=h('dl',{class:'kv'},d); h('dt',null,kv,'AI 기본법'); klRefs(h('dd',null,kv),x.ai_ref); h('dt',null,kv,'관련 법령'); klRefs(h('dd',null,kv),x.other_ref); h('dt',null,kv,'연계 방안'); h('dd',null,kv,x.need); }
+  }
+  // 유사 조문
+  const fam=id=>id.split('-').slice(0,2).join('-');
+  const SIMV=[['all','전체'],['cross','재난·AI가 낀 쌍'],['high','0.5 이상']];
+  const drawSim=()=>{ const box=$('#klSim'); box.replaceChildren(); let L=D.similar;
+    if(KL.sim==='cross') L=L.filter(p=>/kr-disaster|kr-ai-basic/.test(p.a+p.b)); if(KL.sim==='high') L=L.filter(p=>p.score>=0.5);
+    for(const p of L.slice(0,80)){ const a=klArt(p.a), b=klArt(p.b); if(!a||!b) continue; const d=h('details',{class:'gap-item'},box); const sm=h('summary',null,d); h('b',null,sm,p.score.toFixed(2)+'  '); sm.append(`${klLabel(p.a)}(${a.title}) ↔ ${klLabel(p.b)}(${b.title})`);
+      const g2=h('div',{class:'simpair'},d); for(const x of [a,b]){ const c2=h('div',null,g2); h('b',null,c2,klLabel(x.id)+' '+x.title); h('div',null,c2,x.text.slice(0,900)+(x.text.length>900?' …':'')); } }
+    if(!box.children.length) h('p',{class:'note'},box,'해당하는 쌍이 없습니다.'); };
+  seg('#klSimSeg',SIMV,()=>KL.sim,v=>{KL.sim=v; drawSim();}); drawSim();
+  $('#klSimNote').textContent=`서로 다른 법률군의 조문 쌍을 글자 3-gram TF-IDF 코사인 유사도로 비교해 0.22 이상인 ${D.similar.length}쌍을 찾았습니다(목적·벌칙·과태료 같은 형식 조문 제외). 높을수록 문장이 비슷합니다. 같은 의무를 두 법이 거의 같은 말로 정한 곳(예: 정보통신망법과 개인정보 보호법의 분쟁조정·과징금)이 위에 옵니다. 기계 계산이라 의미가 같은지는 원문으로 확인해야 합니다.`;
+  // 검색 필터
+  const ls=$('#klLaw'); ls.replaceChildren(); h('option',{value:'all'},ls,'모든 법령'); D.laws.forEach(l=>h('option',{value:l.id},ls,l.name));
+  const ts=$('#klTheme'); ts.replaceChildren(); h('option',{value:'all'},ts,'모든 주제'); D.themes.forEach(t=>h('option',{value:t.id},ts,`${t.name} (${t.n})`));
+  ls.onchange=e=>{KL.law=e.target.value; KL.limit=40; KL.open=null; renderKLList();};
+  ts.onchange=e=>{KL.theme=e.target.value; KL.limit=40; KL.open=null; renderKLList();};
+  let tm; $('#klQ').oninput=e=>{ clearTimeout(tm); tm=setTimeout(()=>{ KL.q=e.target.value.trim().toLowerCase(); KL.limit=40; KL.open=null; renderKLList(); },200); };
+  renderKLList();
+}
+function renderKLList(){
+  const D=DATA.krLaws, box=$('#klList'); box.replaceChildren(); const q=KL.q;
+  const thName=Object.fromEntries(D.themes.map(t=>[t.id,t.name]));
+  let L=D.articles.filter(a=>(KL.law==='all'||a.law===KL.law)&&(KL.theme==='all'||a.themes.includes(KL.theme))&&(!q||(a.title+' '+a.text+' '+a.no).toLowerCase().includes(q)));
+  if(KL.open){ const i=L.findIndex(a=>a.id===KL.open); if(i>=KL.limit) KL.limit=i+10; }
+  $('#klCount').textContent=`${L.length}개 조문`;
+  for(const a of L.slice(0,KL.limit)){ const d=h('details',{class:'kl-art',id:'kl-'+a.id},box); if(a.id===KL.open) d.open=true; const sm=h('summary',null,d);
+    h('span',{class:'lw'},sm,klLawOf(a.law)?.name||a.law); h('span',{class:'no'},sm,a.no); klMark(h('span',null,sm),a.title,q); for(const t of a.themes) h('span',{class:'tg'},sm,thName[t]||t);
+    klMark(h('div',{class:'body'},d),a.text,q); }
+  if(L.length>KL.limit){ const m=h('div',{class:'more'},box); h('button',{type:'button',class:'btn',onclick:()=>{KL.limit+=80; renderKLList();}},m,`더 보기 (${L.length-KL.limit}개 남음)`); }
+  if(!L.length) h('p',{class:'note'},box,'찾는 조문이 없습니다.');
+}
+
+/* ---------- 각국 요구사항 ---------- */
+const RQ={j:'all',type:'all',q:'',limit:40};
+function renderRegReqs(){
+  const D=DATA.regsReqs; if(!D||!$('#rqList')) return;
+  const RT=Object.fromEntries((DATA.reqs?.req_types||[]).map(r=>[r.id,r.name])); RT.other=RT.other||'기타';
+  const js=[...new Set(D.requirements.map(r=>r.j))]; const JN={EU:'EU',KR:'한국',JP:'일본',CN:'중국',US:'미국',UK:'영국',CA:'캐나다',AU:'호주',SG:'싱가포르',IN:'인도'};
+  seg('#rqJ',[['all','전체'],...js.map(j=>[j,JN[j]||j])],()=>RQ.j,v=>{RQ.j=v; RQ.limit=40; draw();});
+  const ts=$('#rqType'); ts.replaceChildren(); h('option',{value:'all'},ts,'모든 요구 유형'); [...new Set(D.requirements.map(r=>r.req_type))].forEach(t=>h('option',{value:t},ts,RT[t]||t));
+  ts.onchange=e=>{RQ.type=e.target.value; RQ.limit=40; draw();};
+  let tm; $('#rqQ').oninput=e=>{ clearTimeout(tm); tm=setTimeout(()=>{ RQ.q=e.target.value.trim().toLowerCase(); RQ.limit=40; draw(); },200); };
+  const lawT=Object.fromEntries(D.laws.map(l=>[l.law_id,l.title]));
+  function draw(){ const box=$('#rqList'); box.replaceChildren(); const q=RQ.q;
+    const L=D.requirements.filter(r=>(RQ.j==='all'||r.j===RQ.j)&&(RQ.type==='all'||r.req_type===RQ.type)&&(!q||(r.quote+' '+r.summary_ko+' '+r.article+' '+r.doc+' '+(lawT[r.law_id]||'')).toLowerCase().includes(q)));
+    $('#rqCount').textContent=`${L.length}개`;
+    for(const r of L.slice(0,RQ.limit)){ const d=h('details',{class:'kl-art'},box); const sm=h('summary',null,d); h('span',{class:'lw'},sm,(JN[r.j]||r.j)+' · '+(r.doc||lawT[r.law_id]||r.law_id)); h('span',{class:'no'},sm,r.article); klMark(h('span',null,sm),r.summary_ko,q); h('span',{class:'tg'},sm,RT[r.req_type]||r.req_type);
+      const b=h('div',{class:'body'},d); const bq=h('blockquote',{style:'margin:0 0 6px;padding-left:10px;border-left:2px solid var(--rule)'},b); klMark(bq,r.quote,q);
+      const kv=h('dl',{class:'kv'},b); if(r.subject_ko){ h('dt',null,kv,'대상'); h('dd',null,kv,r.subject_ko); } if(r.deadline){ h('dt',null,kv,'시한'); h('dd',null,kv,r.deadline); } if(r.applies_from){ h('dt',null,kv,'적용'); h('dd',null,kv,r.applies_from); }
+      if(/^https?:/.test(r.url)) { h('dt',null,kv,'원문'); const dd=h('dd',null,kv); h('a',{href:r.url,target:'_blank',rel:'noopener'},dd,'열기'); } }
+    if(L.length>RQ.limit){ const m=h('div',{class:'more'},box); h('button',{type:'button',class:'btn',onclick:()=>{RQ.limit+=80; draw();}},m,`더 보기 (${L.length-RQ.limit}개 남음)`); }
+    if(!L.length) h('p',{class:'note'},box,'해당하는 요구사항이 없습니다.'); }
+  draw();
+}
+
+/* ---------- 복원력 평가 ---------- */
+const AS={tab:'metrics',phase:'all',q:''};
+const AS_PH={anticipate:'예측·대비',withstand:'견딤',recover:'복구',adapt:'적응',govern:'거버넌스'};
+function renderAssess(){
+  const D=DATA.assess; if(!D||!$('#asList')) return;
+  seg('#asTab',[['metrics',`지표 ${D.metrics.length}`],['requirements',`필수 요구사항 ${D.requirements.length}`],['methods',`평가 방법 ${D.methods.length}`],['techniques',`평가 기술 ${D.techniques.length}`]],()=>AS.tab,v=>{AS.tab=v; AS.phase='all'; renderAssess();});
+  const usesPhase=AS.tab==='metrics'||AS.tab==='requirements';
+  const ph=AS.tab==='methods'?[...new Set(D.methods.map(m=>m.type))].map(t=>[t,t]):AS.tab==='techniques'?[['resilience-technique','복원력 기법(SP 800-160)'],['assessment-technology','평가 기술']]:Object.entries(AS_PH);
+  seg('#asPhase',[['all','전체'],...ph],()=>AS.phase,v=>{AS.phase=v; draw();});
+  let tm; $('#asQ').oninput=e=>{ clearTimeout(tm); tm=setTimeout(()=>{ AS.q=e.target.value.trim().toLowerCase(); draw(); },200); };
+  $('#asNote').textContent={metrics:'복원력을 재는 지표입니다. 단계는 NIST SP 800-160 Vol.2의 목표(예측·견딤·복구·적응)에 거버넌스를 더했습니다. 「한국 현황」은 국내 법령·지침에 해당 지표가 있는지입니다.',requirements:'여러 규정·표준이 공통으로 요구하는 필수 항목입니다. 근거 조항을 눌러 원문을 엽니다.',methods:'복원력을 평가하는 제도와 방법입니다. 의무인지 자율인지, 무엇을 산출하는지 적었습니다.',techniques:'NIST SP 800-160 Vol.2의 복원력 기법 14개와 복원력을 시험·확인하는 기술입니다. AI 시스템에 적용하는 방법을 함께 적었습니다.'}[AS.tab]+' 「원문 미확인」은 원문을 직접 읽지 못해 2차 자료에 기댄 항목입니다.';
+  function draw(){ const box=$('#asList'); box.replaceChildren(); const q=AS.q; let L=D[AS.tab];
+    L=L.filter(x=>AS.phase==='all'||(AS.tab==='methods'?x.type:AS.tab==='techniques'?x.kind:x.phase)===AS.phase);
+    if(q) L=L.filter(x=>JSON.stringify(x).toLowerCase().includes(q));
+    $('#asCount').textContent=`${L.length}개`;
+    for(const x of L){ const d=h('div',{class:'gap-item'},box); const hd=h('div',{class:'gt'},d); h('b',null,hd,x.name_ko||x.name); if(x.name_en) h('span',{class:'note'},hd,'  '+x.name_en);
+      const tag=usesPhase?AS_PH[x.phase]:AS.tab==='methods'?[x.region,x.type].filter(Boolean).join(' · '):(x.kind==='resilience-technique'?'복원력 기법':'평가 기술'); if(tag) h('span',{class:'lvl mid'},hd,tag); if(x.verified===false) h('span',{class:'lvl'},hd,'원문 미확인');
+      const kv=h('dl',{class:'kv'},d); const row=(k,v)=>{ if(!v) return; h('dt',null,kv,k); h('dd',null,kv,v); };
+      if(AS.tab==='metrics'){ row('정의',x.definition_ko); row('단위',x.unit); row('쓰는 곳',(x.used_by||[]).join(', ')); row('한국 현황',x.kr_status_ko); }
+      if(AS.tab==='requirements'){ row('내용',x.description_ko); const dt=h('dt',null,kv,'근거'); const dd=h('dd',null,kv); (x.frameworks||[]).forEach((f,i)=>{ if(i) dd.append(' · '); if(/^https?:/.test(f.url)) h('a',{href:f.url,target:'_blank',rel:'noopener'},dd,f.fw); else dd.append(f.fw); }); row('한국 근거',x.kr_basis_ko); }
+      if(AS.tab==='methods'){ row('운영',x.owner+(x.year?` (${x.year})`:'')); row('범위',x.scope_ko); row('척도',x.scale_ko); row('의무 여부',x.mandatory_ko); row('산출물',x.outputs_ko); }
+      if(AS.tab==='techniques'){ row('설명',x.description_ko); row('AI 적용',x.ai_relevance_ko); row('성숙도',x.maturity_ko); if(x.goals) row('목표',[].concat(x.goals).join(', ')); }
+      const src=x.source; if(src||x.url){ const dt=h('dt',null,kv,'출처'); const dd=h('dd',null,kv); const u=src?.url||x.url; const t=src?[src.publisher,src.doc,src.section].filter(Boolean).join(' · '):'원문'; if(/^https?:/.test(u||'')) h('a',{href:u,target:'_blank',rel:'noopener'},dd,t); else dd.append(t); }
+      if(x.verify_note) row('확인 메모',x.verify_note); }
+    if(!L.length) h('p',{class:'note'},box,'해당하는 항목이 없습니다.'); }
+  draw();
+}
+
 function renderResAll(){
-  renderResOverview(); renderGlossary(); renderSchedule(); renderResilience(); renderReqs(); renderResCost(); renderTFPlan(); renderStd(); renderStdMaps(); renderTC(); renderLaw(); renderMra();
+  renderResOverview(); renderGlossary(); renderOntology(); renderSchedule(); renderResilience(); renderReqs(); renderResCost(); renderTFPlan(); renderStd(); renderStdMaps(); renderTC(); renderLaw(); renderMra(); renderKL(); renderRegReqs(); renderAssess();
   const n=$('#resBuildNote'); if(n) n.textContent=`자료 기준일 ${fmtD(NOW)} · 빌드 ${fmtD(DATA.built)} · 표준 ${(DATA.standards?.standards||[]).length}개 · 표준화 기구 ${(DATA.standards?.bodies||[]).length}개`;
 }
 
@@ -1882,17 +2108,23 @@ function renderStdRows(){
     const tr=h('tr',{class:'row','data-id':s.id,tabindex:0,'aria-expanded':String(open)},tb);
     const tog=()=>{ STD_F.open=open?null:s.id; renderStdRows(); }; tr.addEventListener('click',tog); tr.addEventListener('keydown',e=>{ if(e.key==='Enter') tog(); });
     h('td',{class:'code'},tr,s.code||''); const t=h('td',null,tr,s.title||''); const fl=h('span',{class:'flags'},t);
-    if(s.ai_specific) h('span',{class:'flag'},fl,'AI'); if(s.cra&&s.cra!=='none') h('span',{class:'flag'},fl,'CRA'); if(s.ai_act&&s.ai_act!=='none') h('span',{class:'flag'},fl,'AI법'); if(s.edition_match==='no') h('span',{class:'flag',style:'color:var(--serious)'},fl,'구판'); if(s.kssn_url) h('a',{class:'flag',href:s.kssn_url,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),title:'KSSN에서 KS 원문 보기'},fl,'KSSN');
+    if(s.ai_specific) h('span',{class:'flag'},fl,'AI'); if(s.cra&&s.cra!=='none') h('span',{class:'flag'},fl,'CRA'); if(s.ai_act&&s.ai_act!=='none') h('span',{class:'flag'},fl,'AI법'); if(s.edition_match==='no') h('span',{class:'flag',style:'color:var(--serious)'},fl,'구판'); const ob=(s.iso||[]).find(x=>x.obp); if(ob) h('a',{class:'flag',href:ob.obp,target:'_blank',rel:'noopener',title:`${ob.ref} 원문을 ISO OBP에서 엽니다 (이용약관 동의 필요)`,onclick:e=>e.stopPropagation()},fl,'OBP'); if(s.kssn_url) h('a',{class:'flag',href:s.kssn_url,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),title:'KSSN에서 KS 원문 보기'},fl,'KSSN');
     h('td',null,tr,(BN[s.body]?.name||s.body||'').replace(/\s*\(.*$/,'')); h('td',null,tr,STD_DN[s.domain]||s.domain);
     h('td',{class:'st-'+s.status,style:'font-weight:600;white-space:nowrap'},tr,STD_ST[s.status]||s.status);
     if(open){ const dr=h('tr',{class:'sdetail'},tb); const td=h('td',{colspan:5},dr); const g=h('div',{class:'sd'},td);
       const it=(lab,txt)=>{ if(!txt) return; const p2=h('p',null,g); h('span',{class:'lab'},p2,lab); p2.append(txt); };
       it('내용',s.summary); it('진행 단계',s.status_detail); it('연결 법·제도',s.laws); it('CRA',s.cra_detail); it('한국 부합·대응',s.korea); if(s.edition_match&&s.edition_match!=='na') it('국제판 대비',({yes:'최신 국제판과 같음',no:'구판',partial:'일부만 반영'}[s.edition_match]||s.edition_match)+(s.latest_international?` · 최신 국제판 ${s.latest_international}`:''));
       it('지역',(REGION_NAME[s.region]||s.region)+(s.year?` · ${s.year}`:'')+(s.confidence==='medium'?' · 신뢰도 보통':''));
+      if(s.iso?.length){ const ip=h('p',null,g); h('span',{class:'lab'},ip,s.iso_adopted?'원 ISO 표준':'ISO 원문'); s.iso.forEach((x,i)=>{ if(i) ip.append(' · '); ip.append(`${x.ref} (${x.edition}판, 단계 ${x.stage}) `); if(x.obp) h('a',{href:x.obp,target:'_blank',rel:'noopener'},ip,'OBP 열람'); else ip.append('OBP 없음(개발 중)'); ip.append(' '); h('a',{href:x.page,target:'_blank',rel:'noopener'},ip,'ISO 소개'); }); if(s.iso_adopted) ip.append(' — 채택본이 아닌 원 ISO 표준의 현행 판으로 연결합니다.'); }
       if(s.kssn_url){ const kp=h('p',null,g); h('span',{class:'lab'},kp,'KS 원문 열람'); h('a',{href:s.kssn_url,target:'_blank',rel:'noopener'},kp,'KSSN(국가표준인증종합정보센터)에서 보기'); }
       if(s.sources?.length){ const sx=h('p',{class:'note'},g); s.sources.slice(0,3).forEach((src,i)=>{ if(i) sx.append(' · '); h('a',{href:src.url,target:'_blank',rel:'noopener'},sx,src.outlet||src.title||'출처'); }); } } }
   if(!L.length){ const tr=h('tr',null,tb); h('td',{colspan:5,class:'note'},tr,'조건에 맞는 표준이 없습니다.'); }
   const mb=$('#stdMore'); mb.hidden=L.length<=STD_F.limit; mb.onclick=()=>{ STD_F.limit+=60; renderStdRows(); };
+  const ab=$('#stdAll'); if(ab){ ab.hidden=L.length<=STD_F.limit; ab.onclick=()=>{ STD_F.limit=99999; renderStdRows(); }; }
+  const cb=$('#stdCsv'); if(cb) cb.onclick=()=>{ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const head=['번호','표준','기구','계층','지역','분야','단계','연도','AI 특화','CRA','AI법','ISO 원문(OBP)','ISO 소개','KSSN','출처'];
+    const rows=L.map(s=>{ const ob=(s.iso||[]).find(x=>x.obp); return [s.code,s.title,(BN[s.body]?.name||s.body),s.level,REGION_NAME[s.region]||s.region,STD_DN[s.domain]||s.domain,STD_ST[s.status]||s.status,s.year||'',s.ai_specific?'예':'',s.cra&&s.cra!=='none'?s.cra:'',s.ai_act&&s.ai_act!=='none'?s.ai_act:'',ob?.obp||'',(s.iso||[])[0]?.page||'',s.kssn_url||'',(s.sources||[])[0]?.url||'']; });
+    const csv='\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='resilience-standards.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
   if(STD_BODY){ const c=h('tr',null,tb); const td=h('td',{colspan:5},c); h('button',{type:'button',class:'btn',onclick:()=>{ STD_BODY=null; STD_F.limit=60;STD_BODY=null; renderStdRows(); }},td,'기구 필터 해제'); }
 }
 
