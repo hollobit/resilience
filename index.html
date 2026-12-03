@@ -174,7 +174,10 @@ tr.row:hover td{background:var(--wash)}
 .gap-row .vals{color:var(--ink-2);font-size:12.5px}
 .gap-row .est{font-family:var(--f-data);font-size:13px;text-align:right}
 @media (max-width:700px){.gap-row{grid-template-columns:1fr}.gap-row .est{text-align:left}}
-.prose{max-width:78ch;font-size:14.5px;color:var(--ink)}
+.prose{max-width:none;font-size:14.5px;color:var(--ink)}
+.prose>p,.prose>ul,.prose>ol,.prose>h2,.prose>h3,.prose>h4,.prose>h5,.prose>blockquote{max-width:78ch}
+.prose table.md td:first-child,.prose table.md th:first-child{white-space:nowrap}
+.prose table.md{width:100%}
 .prose p{margin:0 0 10px}
 .prose h3,.prose h4,.prose h5{margin:18px 0 8px;font-size:15.5px}
 .prose ul,.prose ol{margin:0 0 10px;padding-left:20px}
