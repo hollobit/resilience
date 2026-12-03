@@ -455,6 +455,25 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
 .km.sel .ed.th.on{opacity:.9}
 .km .nd.tn.cur rect{fill:var(--ink)}
 .km .nd.tn.cur text{fill:var(--panel)}
+.sec-lv td.lv,.kcmp td.lv{text-align:center;white-space:nowrap;cursor:pointer;font-size:12px}
+td.lv1{background:transparent;color:var(--ink-3)}
+td.lv2{background:var(--wash)}
+td.lv3{background:var(--ink-2);color:var(--panel);font-weight:600}
+.kcmp td.st{white-space:nowrap;font-size:12px;text-align:center}
+td.st-none{color:var(--ink-3)}td.st-weaker{background:var(--wash)}td.st-stronger{font-weight:600}
+.sec-head1{font-size:15px;font-weight:600;margin:4px 0 8px}
+.sec-pri li{margin:0 0 10px}
+.gs{position:sticky;top:0;z-index:40;background:var(--bg);padding:8px 0 8px;border-bottom:1px solid var(--rule);margin:0 0 6px}
+.gs .search{width:100%;max-width:none;font-size:15px;padding:9px 12px}
+.gs-out{position:absolute;left:0;right:0;top:100%;max-height:72vh;overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px 12px 12px}
+.gs-out .gs-g{margin-top:10px}
+.gs-out .gs-g h4{margin:0 0 4px;font-size:12px;color:var(--ink-3);font-weight:600}
+.gs-out .gs-it{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:6px 8px;cursor:pointer;color:var(--ink);font:inherit}
+.gs-out .gs-it:hover,.gs-out .gs-it:focus,.gs-out .gs-it.on{background:var(--wash);outline:none}
+.gs-out .gs-it b{font-weight:600}
+.gs-out .gs-it .s{display:block;font-size:12px;color:var(--ink-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-out .gs-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.gs-out .gs-tabs button{font-size:12px}
 </style>
 
 <div class="wrap">
@@ -466,6 +485,10 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
     <a href="#sim">모의실험</a><a href="#priority">대응 정책 10가지</a><a href="https://hollobit.github.io/resilience/resilience-dashboard.html">복원력 대시보드 ↗</a><a href="#recent">최근 5주 동향</a><a href="#findings">핵심 발견</a><a href="#timeline">여섯 줄 연표</a><a href="#lag">대응 시차</a><a href="#compare">한국과 세계</a><a href="#gap">기술·보안 격차</a><a href="#shifts">세 가지 변화</a><a href="#surface">공격 표면</a><a href="#structure">구조적 한계</a><a href="#redteam">레드팀·시험체계</a><a href="#method">기준과 출처</a>
   </nav>
 </header>
+<div class="gs" id="gsBox" role="search">
+  <input class="search" id="gsQ" type="search" autocomplete="off" placeholder="전체 검색 (단어 여러 개는 모두 포함) — 단축키 /" aria-label="전체 검색" aria-controls="gsOut">
+  <div id="gsOut" class="gs-out" hidden></div>
+</div>
 
 <section id="sim" aria-labelledby="simh">
   <div class="sec-head"><span class="num">01</span><h2 id="simh">조건을 바꾸어 보는 모의실험</h2><p class="sub">AI 공격 역량과 한국의 방어 역량을 2030년까지 계산하고, 그 차이에서 한국의 중대 사고 예상 건수를 구합니다. 아래 장들에서 조사한 사건·정책·구조적 한계가 변수의 근거입니다. 조절 변수 33개를 묶음별로 접어 두었습니다. 2025년 한국의 중대 사고 건수에 맞춰 보정한 설명용 모델이며 예측이 아닙니다. 시나리오를 고르거나 조절 변수를 직접 움직여 보세요.</p></div>
@@ -2121,13 +2144,15 @@ function renderSectors(){
     h('td',null,r,x.name_ko||SEC_NAME[i]); h('td',null,r,x.scope_ko||''); h('td',null,r,(x.kr_rules||[]).slice(0,3).map(k=>k.name+(k.article?' '+k.article:'')).join(', '));
     h('td',null,r,(x.metrics||[]).slice(0,3).map(m=>m.name_ko).join(', '));
     h('td',null,r,(x.kr_gaps_ko||[])[0]||''); }
+  renderSecLv(ids,by);
   // 의존 그림
   renderSecDep(ids);
   seg('#secSeg',ids.map(i=>[i,by[i].name_ko||SEC_NAME[i]]),()=>SEC_F.cur,v=>{SEC_F.cur=v; renderSectors();});
   const x=by[SEC_F.cur], B=$('#secBody'); B.replaceChildren();
   const hd=h('div',{class:'sec-blk'},B); h('h3',{style:'margin:4px 0 6px'},hd,x.name_ko); h('p',{class:'gd'},hd,x.why_ko||''); if(x.confidence) h('span',{class:'lvl mid'},hd,'신뢰도 '+(x.confidence==='high'?'높음':'보통'));
   const link=(p,u,t)=>{ if(/^https?:/.test(u||'')) h('a',{href:u,target:'_blank',rel:'noopener'},p,t); else p.append(t); };
-  const FN={anticipate:'예측·대비',withstand:'견딤',recover:'복구',adapt:'적응',govern:'거버넌스'};
+  const FN=SEC_FN;
+  renderSecAna(B,x);
   const table=(title,cols,rows)=>{ if(!rows.length) return; const b=h('div',{class:'sec-blk'},B); h('h4',null,b,title); const w=h('div',{class:'tbl-wrap'},b); const t=h('table',{class:'kcmp',style:'min-width:760px'},w); const r0=h('tr',null,h('thead',null,t)); cols.forEach(c=>h('th',null,r0,c[0])); const tb2=h('tbody',null,t); for(const row of rows){ const r=h('tr',null,tb2); cols.forEach(c=>{ const td=h('td',null,r); c[1](td,row); }); } };
   const vf=(td,o)=>{ if(o.verified===false) h('span',{class:'lvl'},td,'원문 미확인'); };
   table('국내 기준',[['법령·지침',(td,o)=>{ h('b',null,td,o.name); if(o.article) td.append(' '+o.article); h('div',{class:'note'},td,[o.kind,o.authority].filter(Boolean).join(' · ')); }],['요구',(td,o)=>{ td.append(o.req_ko||''); vf(td,o); }],['기능',(td,o)=>td.append(FN[o.resilience_fn]||'')],['원문',(td,o)=>link(td,o.url,'열기')]],x.kr_rules||[]);
@@ -2139,6 +2164,35 @@ function renderSectors(){
   const list=(title,L)=>{ if(!L||!L.length) return; const b=h('div',{class:'sec-blk'},B); h('h4',null,b,title); const ul=h('ul',null,b); L.forEach(t=>h('li',null,ul,t)); };
   list('AI 관련 쟁점',x.ai_issues_ko); list('한국 기준의 빈칸',x.kr_gaps_ko); list('다른 분야와의 의존',x.links_ko);
   if(x.verify_notes) h('p',{class:'note',style:'margin-top:10px'},B,'확인 메모: '+x.verify_notes);
+}
+const SEC_FN={anticipate:'예측·대비',withstand:'견딤',recover:'복구',adapt:'적응',govern:'거버넌스'};
+const SEC_LV={1:'거의 없음',2:'일부·간접',3:'명시 의무'};
+const SEC_ST={none:'없음',weaker:'약함',similar:'비슷',stronger:'강함'};
+function renderSecLv(ids,by){
+  const t=$('#secLv'); if(!t) return; t.replaceChildren(); const has=ids.filter(i=>by[i].analysis?.functions); if(!has.length){ $('#secLvBox').hidden=true; return; }
+  const r0=h('tr',null,h('thead',null,t)); h('th',null,r0,'분야'); Object.values(SEC_FN).forEach(n=>h('th',null,r0,n)); h('th',null,r0,'핵심 결론');
+  const tb=h('tbody',null,t);
+  for(const i of has){ const A=by[i].analysis; const r=h('tr',{class:i===SEC_F.cur?'cur':''},tb); h('td',null,r,SEC_NAME[i]);
+    for(const k of Object.keys(SEC_FN)){ const f=A.functions[k]||{}; const lv=f.level||0; const td=h('td',{class:'lv lv'+lv,title:(f.gap_ko||''),tabindex:0},r,SEC_LV[lv]||'–');
+      td.onclick=()=>{ SEC_F.cur=i; renderSectors(); document.getElementById('secfn-'+k)?.scrollIntoView({behavior:'smooth',block:'center'}); }; }
+    h('td',{class:'note'},r,A.headline_ko||''); }
+}
+function renderSecAna(B,x){
+  const A=x.analysis; if(!A) return; const art=DATA.krLaws?new Map(DATA.krLaws.articles.map(a=>[a.id,a])):new Map();
+  const blk=(t)=>{ const b=h('div',{class:'sec-blk'},B); if(t) h('h4',null,b,t); return b; };
+  const top=blk(); if(A.headline_ko) h('p',{class:'sec-head1'},top,A.headline_ko); if(A.overview_ko) h('p',null,top,A.overview_ko);
+  if(A.governance?.length){ const b=blk('누가 무엇으로 규율하나'); const ul=h('ul',null,b); A.governance.forEach(g=>{ const li=h('li',null,ul); h('b',null,li,g.actor); li.append(' — '+(g.role_ko||'')); if(g.basis) h('span',{class:'note'},li,' ('+g.basis+')'); }); }
+  if(A.functions){ const b=blk('복원력 단계별 비교'); const w=h('div',{class:'tbl-wrap'},b); const t=h('table',{class:'kcmp',style:'min-width:820px'},w); const r0=h('tr',null,h('thead',null,t)); ['단계','한국','해외','차이','수준'].forEach(c=>h('th',null,r0,c)); const tb=h('tbody',null,t);
+    for(const [k,n] of Object.entries(SEC_FN)){ const f=A.functions[k]; if(!f) continue; const r=h('tr',{id:'secfn-'+k},tb); h('td',null,r).append(Object.assign(document.createElement('b'),{textContent:n})); h('td',null,r,f.kr_ko||''); h('td',null,r,f.intl_ko||''); h('td',null,r,f.gap_ko||''); h('td',{class:'lv lv'+(f.level||0)},r,SEC_LV[f.level]||'–'); }
+    h('p',{class:'note'},b,'수준은 분석자 판단입니다: 거의 없음(조항 없음), 일부·간접(다른 법의 일반 조항이나 지침으로만), 명시 의무(이 분야를 겨냥한 법령·고시의 의무).'); }
+  if(A.compare?.length){ const b=blk('항목별 한국·해외 비교'); const w=h('div',{class:'tbl-wrap'},b); const t=h('table',{class:'kcmp',style:'min-width:820px'},w); const r0=h('tr',null,h('thead',null,t)); ['항목','한국','해외','한국 수준','조문'].forEach(c=>h('th',null,r0,c)); const tb=h('tbody',null,t);
+    for(const c of A.compare){ const r=h('tr',null,tb); h('td',null,r).append(Object.assign(document.createElement('b'),{textContent:c.item_ko})); h('td',null,r,c.kr_ko||''); h('td',null,r,c.intl_ko||''); h('td',{class:'st st-'+c.status},r,SEC_ST[c.status]||c.status||''); const td=h('td',{class:'refs'},r); (c.kr_refs||[]).filter(id=>art.has(id)).forEach(id=>h('button',{type:'button',title:art.get(id).title,onclick:()=>klFocus(id)},td,klLabel(id))); } }
+  if(A.lessons?.length){ const b=blk('사고가 남긴 교훈'); const ul=h('ul',null,b); A.lessons.forEach(l=>{ const li=h('li',null,ul); h('b',null,li,l.incident+': '); li.append(l.lesson_ko||''); }); }
+  if(A.ai_ko){ const b=blk('AI 시대 쟁점'); h('p',null,b,A.ai_ko); }
+  if(A.priorities?.length){ const b=blk('우선 과제'); const ol=h('ol',{class:'sec-pri'},b); A.priorities.forEach(p=>{ const li=h('li',null,ol); h('b',null,li,p.title_ko); const m=h('span',{class:'note'},li,' · '+[p.owner,p.horizon,p.law_change?'법 개정 필요':'법 개정 없이 가능'].filter(Boolean).join(' · ')); h('div',null,li,p.what_ko||''); const d=h('div',{class:'note'},li,'근거: '+(p.why_ko||'')+(p.model?' · 참고: '+p.model:'')); }); }
+  if(A.watch?.length){ const b=blk('앞으로 볼 일정'); const ul=h('ul',null,b); A.watch.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(w=>h('li',null,ul,fmtD(w.date)+' — '+w.text_ko)); }
+  const refs=(A.kr_refs||[]).filter(id=>art.has(id)); if(refs.length){ const b=blk('핵심 조문 (누르면 원문)'); const r=h('div',{class:'refs'},b); refs.forEach(id=>h('button',{type:'button',title:art.get(id).title,onclick:()=>klFocus(id)},r,klLabel(id)+' '+art.get(id).title.slice(0,14))); }
+  h('h3',{style:'margin:22px 0 4px;font-size:15px'},B,'원자료');
 }
 function renderSecDep(ids){
   const box=$('#secDep'); if(!box) return; box.replaceChildren();
@@ -2558,6 +2612,58 @@ function renderTC(){
   }
 }
 
+
+/* ---------- 전체 검색 ---------- */
+// 페이지에 실린 자료(본편: 사건·핵심 발견·구조적 제약 / 대시보드: 용어·표준·조문·요구사항·분야·논문·평가·일정·사건)를 한 번에 찾는다
+let GS_IDX=null; const GS={q:'',grp:'all',sel:0};
+function gsGo(sec,inputId,q,pre){ return ()=>{ gsClose(); if(pre) pre(); const el=document.getElementById(inputId); if(el&&q!=null){ el.value=q; el.dispatchEvent(new Event('input',{bubbles:true})); } const S=document.getElementById(sec); if(S) setTimeout(()=>S.scrollIntoView({behavior:'smooth',block:'start'}),inputId?260:0); }; }
+function gsBuild(){
+  if(GS_IDX) return GS_IDX; const I=[]; const add=(g,t,sub,body,go)=>{ const txt=[t,sub,body].filter(Boolean).join(' '); const low=txt.toLowerCase(); I.push({g,t,sub:sub||'',low,ns:low.replace(/\s+/g,''),tl:(t||'').toLowerCase(),go}); };
+  if(PAGE==='res'){
+    for(const x of DATA.glossary||[]) add('용어',`${x.term_ko||''}${x.term_en?' ('+x.term_en+')':''}`,(x.source?.doc||x.source?.publisher||'')+' — '+(x.definition_ko||'').slice(0,90),[x.abbr,x.definition_en,x.concept].join(' '),gsGo('concepts','glossQ',x.term_ko||x.term_en));
+    for(const x of DATA.standards?.standards||[]) add('표준',`${x.code} ${x.title||''}`,x.summary||'',[x.korea,x.domain].join(' '),gsGo('rtech','stdQ',x.code));
+    const KLD=DATA.krLaws; if(KLD){ const ln=Object.fromEntries(KLD.laws.map(l=>[l.id,l.name])); for(const a of KLD.articles) add('국내 조문',`${ln[a.law]||a.law} ${a.no} ${a.title}`,(a.text||'').slice(0,110),a.text,()=>{ gsClose(); klFocus(a.id); }); }
+    const KA=DATA.krLawAnalysis; if(KA){ for(const g of KA.gaps||[]) add('국내 법령 분석',g.title,g.why||'',[g.fix,g.intl].join(' '),gsGo('rkrlaw')); for(const l of KA.links||[]) add('국내 법령 분석',l.title,l.text||l.why||'',JSON.stringify(l),gsGo('rkrlaw')); for(const x of KA.ai||[]) add('국내 법령 분석','AI 기본법 연계: '+x.title,x.text||'',JSON.stringify(x),gsGo('rkrlaw')); }
+    for(const r of DATA.regsReqs?.requirements||[]) add('해외 법·규제 요구',`${r.j} ${r.doc||''} ${r.article||''}`,r.summary_ko||r.subject_ko||'',[r.quote,r.subject_ko].join(' '),gsGo('rlaw','rqQ',(r.summary_ko||r.quote||'').slice(0,18).toLowerCase(),()=>{ RQ.j='all'; RQ.type='all'; }));
+    for(const x of DATA.sectors?.sectors||[]){ const pre=()=>{ SEC_F.cur=x.id; renderSectors(); }; const go=()=>{ gsClose(); pre(); setTimeout(()=>$('#secBody').scrollIntoView({behavior:'smooth',block:'start'}),60); };
+      add('분야별 복원력',x.name_ko+' 분야',x.analysis?.headline_ko||x.why_ko||'',[x.scope_ko,x.analysis?.overview_ko,(x.kr_gaps_ko||[]).join(' '),(x.ai_issues_ko||[]).join(' ')].join(' '),go);
+      for(const r of [...(x.kr_rules||[]),...(x.intl_rules||[])]) add('분야별 복원력',`${x.name_ko} · ${r.name}${r.article?' '+r.article:''}`,r.req_ko||'',r.j||'',go);
+      for(const r of x.incidents||[]) add('분야별 복원력',`${x.name_ko} · 사고: ${r.title_ko}`,(r.date||'')+' '+(r.impact_ko||''),'',go);
+      for(const r of x.analysis?.priorities||[]) add('분야별 복원력',`${x.name_ko} · 우선 과제: ${r.title_ko}`,r.what_ko||'',r.why_ko||'',go); }
+    for(const x of DATA.arxiv?.papers||[]) add('연구 논문',x.title,(x.date||'')+' · '+(x.summary_ko||''),[x.authors,x.resilience_ko,x.id].join(' '),gsGo('rarxiv','axQ',x.title.split(/\s+/).slice(0,4).join(' ')));
+    const AS2=DATA.assess; if(AS2) for(const [k,nm] of [['metrics','지표'],['requirements','필수 요구사항'],['methods','평가 방법'],['techniques','평가 기술']]) for(const x of AS2[k]||[]) add('복원력 평가',`${nm}: ${x.name_ko||x.title_ko||x.id}`,x.definition_ko||x.desc_ko||x.summary_ko||'',JSON.stringify(x),gsGo('rassess','asQ',x.name_ko||x.title_ko||'',()=>{ AS.tab=k; renderAssess(); }));
+    for(const x of DATA.schedule||[]) add('일정',`${x.date} ${x.title||x.title_ko||''}`,x.note||x.desc||'',JSON.stringify(x),gsGo('resov'));
+    for(const e of DATA.resEvents||[]) add('사건',`${e.date} ${e.title}`,(e.summary||'').slice(0,110),'',()=>{ gsClose(); openEv(e.id); });
+  } else {
+    for(const e of DATA.events||[]) add('사건',`${e.date} ${e.title}`,(e.summary||'').slice(0,110),[].concat(e.actors||[]).join(' '),()=>{ gsClose(); select(e.id,true); });
+    for(const f of FINDINGS) add('핵심 발견',f.title,(f.body||'').replace(/<[^>]+>/g,'').slice(0,110),f.body,gsGo('findings'));
+    for(const c of DATA.structural||[]) add('구조적 제약',c.title,c.constraint||'',[c.mechanism,c.proposed_fix,c.status_2026].join(' '),gsGo('structure'));
+    for(const p of POLICIES) add('대응 정책',p.name||p.title||p.k,p.desc||p.note||'',JSON.stringify(p),gsGo('priority'));
+  }
+  return GS_IDX=I;
+}
+function gsClose(){ const o=$('#gsOut'); if(o) o.hidden=true; }
+function gsRender(){
+  const o=$('#gsOut'); const q=GS.q.trim().toLowerCase(); if(!q){ o.hidden=true; return; }
+  const terms=q.split(/\s+/).filter(Boolean); const I=gsBuild();
+  const hit=I.filter(x=>terms.every(t=>x.low.includes(t)||(t.length>=3&&x.ns.includes(t)))).map(x=>({x,sc:(x.tl.includes(q)?3:0)+terms.filter(t=>x.tl.includes(t)).length+(x.tl.startsWith(terms[0])?1:0)}));
+  const groups=new Map(); for(const r of hit){ if(!groups.has(r.x.g)) groups.set(r.x.g,[]); groups.get(r.x.g).push(r); }
+  o.replaceChildren(); o.hidden=false;
+  if(!hit.length){ h('p',{class:'note',style:'margin:8px 0 0'},o,`'${GS.q}'에 맞는 항목이 없습니다.`); return; }
+  const tabs=h('div',{class:'gs-tabs'},o); const mk=(k,l)=>h('button',{type:'button',class:'chip','aria-pressed':String(GS.grp===k),style:GS.grp===k?'background:var(--ink);color:var(--panel)':'',onclick:()=>{ GS.grp=k; gsRender(); $('#gsQ').focus(); }},tabs,l);
+  mk('all',`전체 ${hit.length}`); for(const [g,L] of groups) mk(g,`${g} ${L.length}`);
+  for(const [g,L] of groups){ if(GS.grp!=='all'&&GS.grp!==g) continue; L.sort((a,b)=>b.sc-a.sc); const n=GS.grp==='all'?5:200; const box=h('div',{class:'gs-g'},o); h('h4',null,box,`${g} ${L.length}개`);
+    for(const {x} of L.slice(0,n)){ const b=h('button',{type:'button',class:'gs-it',onclick:x.go},box); const t=h('b',null,b); klMark(t,x.t,terms[0]); if(x.sub){ const sb=h('span',{class:'s'},b); klMark(sb,x.sub,terms[0]); } }
+    if(L.length>n) h('button',{type:'button',class:'btn',style:'margin:2px 8px',onclick:()=>{ GS.grp=g; gsRender(); }},box,`${g} ${L.length-n}개 더 보기`); }
+}
+(function gsInit(){ const q=$('#gsQ'); if(!q) return; let tm;
+  q.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ GS.q=q.value; GS.grp='all'; gsRender(); },140); });
+  q.addEventListener('focus',()=>{ if(q.value.trim()) gsRender(); });
+  q.addEventListener('keydown',e=>{ const its=[...$('#gsOut').querySelectorAll('.gs-it')]; if(e.key==='Escape'){ gsClose(); q.blur(); } else if(e.key==='ArrowDown'&&its.length){ e.preventDefault(); its[0].focus(); } else if(e.key==='Enter'&&its.length){ e.preventDefault(); its[0].click(); } });
+  $('#gsOut').addEventListener('keydown',e=>{ const its=[...$('#gsOut').querySelectorAll('.gs-it')]; const i=its.indexOf(document.activeElement); if(e.key==='ArrowDown'){ e.preventDefault(); its[Math.min(its.length-1,i+1)]?.focus(); } else if(e.key==='ArrowUp'){ e.preventDefault(); i<=0?q.focus():its[i-1].focus(); } else if(e.key==='Escape'){ gsClose(); q.focus(); } });
+  document.addEventListener('keydown',e=>{ if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){ e.preventDefault(); q.focus(); } });
+  document.addEventListener('click',e=>{ if(!e.target.closest('#gsBox')) gsClose(); });
+})();
 function renderAll(){ if(PAGE==='res'){ renderResAll(); return; } renderLegend(); initFilters(); renderTimeline(); renderLag(); renderRole(); renderLagStrip(); renderCum(); renderYearTbl(); renderGap(); renderShifts(); renderSurface(); H0=calib(); calibRD(); renderLevers(); renderSim(); renderEq(); renderSimEvidence(); renderFw(); renderCons(); renderRT(); renderTF(); renderFindings(); renderKPIs();
   $('#buildNote').textContent=`자료 기준일 ${fmtD(NOW)} (11.13 이후는 한국 정책·국제 표준 후속 확인과 일부 사고 보강만 반영) · 빌드 ${fmtD(DATA.built)} · 사건 ${EV.length}건 · 출처 링크 ${EV.reduce((s,e)=>s+(e.sources?.length||0),0)}개`;
   $('#footStat').textContent=`사건 ${EV.length}건 · 구조적 제약 ${(DATA.structural||[]).length}개 · 격차 지표 ${(DATA.gap?.indicators||[]).length}개`; }
