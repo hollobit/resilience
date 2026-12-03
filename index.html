@@ -449,6 +449,12 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
 .dep.sel .ed{opacity:.08}.dep.sel .ed.on{opacity:1;stroke:var(--ink);stroke-width:1.8}
 .dep.sel .nd{opacity:.3}.dep.sel .nd.on{opacity:1}
 .dep .nd{cursor:pointer}
+.km .nd.tn rect{fill:var(--wash);stroke:var(--ink);stroke-width:1.2}
+.km .nd.tn text{font-size:11px;font-weight:600;fill:var(--ink);stroke:none}
+.km .ed.th{opacity:.25}
+.km.sel .ed.th.on{opacity:.9}
+.km .nd.tn.cur rect{fill:var(--ink)}
+.km .nd.tn.cur text{fill:var(--panel)}
 </style>
 
 <div class="wrap">
@@ -2015,10 +2021,10 @@ function renderKLList(){
 
 
 /* ---------- 조문 관계 맵 ---------- */
-const KM={types:new Set(['cite','sim','ana']),theme:'all',sel:null};
-const KM_STYLE={cite:{name:'인용(「법명」 제N조)',dash:''},deleg:{name:'위임(시행령·고시 → 모법)',dash:'1 3'},sim:{name:'문장 유사(0.22 이상)',dash:'5 3'},ana:{name:'분석에서 함께 근거로 든 조문',dash:'10 3 2 3'}};
+const KM={types:new Set(['cite','sim','ana','theme']),theme:'all',sel:null};
+const KM_STYLE={cite:{name:'인용(「법명」 제N조)',dash:''},deleg:{name:'위임(시행령·고시 → 모법)',dash:'1 3'},sim:{name:'문장 유사(0.22 이상)',dash:'5 3'},ana:{name:'분석에서 함께 근거로 든 조문',dash:'10 3 2 3'},theme:{name:'복원력 주제(주제 태그)',dash:'2 2'}};
 const KM_COLS=[['kr-disaster','재난·안전',['kr-disaster','kr-dcdisaster']],['kr-nis-guide','국가 사이버안보'],['kr-ictnet','정보통신망'],['kr-ciip','정보통신기반'],['kr-telecom','통신·방송',['kr-telecom','kr-bcomm','kr-broadcast']],['kr-cloud','클라우드'],['kr-egov','공공·행정'],['kr-efta','전자금융'],['kr-pipa','개인정보'],['kr-medical','의료',['kr-medical','kr-digimed']],['kr-power','전력·원자력'],['kr-transport','교통'],['kr-defense','국방'],['kr-ai-basic','AI 기본법']];
-const kmFam=id=>{ const law=id.split(':')[0]; return (KM_COLS.find(c=>(c[2]||[c[0]]).some(p=>law.startsWith(p+'-')))||[''])[0]; };
+const kmFam=id=>{ if(id.startsWith('T:')) return 'T'; const law=id.split(':')[0]; return (KM_COLS.find(c=>(c[2]||[c[0]]).some(p=>law.startsWith(p+'-')))||[''])[0]; };
 let KM_EDGES=null;
 function kmEdges(){
   if(KM_EDGES) return KM_EDGES; const D=DATA.krLaws, A=DATA.krLawAnalysis, E=[];
@@ -2029,26 +2035,41 @@ function kmEdges(){
     for(const it of items){ const r=[...new Set(it.r)]; for(let i=0;i<r.length;i++) for(let j=i+1;j<r.length;j++){ if(kmFam(r[i])===kmFam(r[j])) continue; const k=[r[i],r[j]].sort().join('|'); if(seen.has(k)){ seen.get(k).why.push(it.t); continue; } const e={a:r[i],b:r[j],type:'ana',why:[it.t]}; seen.set(k,e); E.push(e); } } }
   return KM_EDGES=E;
 }
+// 복원력 주제(맨 왼쪽 열): 조문 주제 태그 가운데 복원력과 직결되는 것만
+const KM_TH=['bcp','backup','outage','incident','report','drill','monitor','crisis','infra','vuln','isms','supply','ai'];
 function renderKMap(){
   const D=DATA.krLaws; if(!D||!$('#kmMap')) return;
   seg('#kmType',Object.entries(KM_STYLE).map(([k,v])=>[k,(KM.types.has(k)?'✓ ':'')+v.name.split('(')[0]]),()=>null,v=>{ KM.types.has(v)?KM.types.delete(v):KM.types.add(v); KM.sel=null; renderKMap(); });
-  const ts=$('#kmTheme'); if(!ts.options.length){ h('option',{value:'all'},ts,'모든 주제'); D.themes.forEach(t=>h('option',{value:t.id},ts,t.name)); ts.onchange=e=>{KM.theme=e.target.value; KM.sel=null; renderKMap();}; }
+  const ts=$('#kmTheme'); if(!ts.options.length){ h('option',{value:'all'},ts,'모든 주제'); D.themes.filter(t=>KM_TH.includes(t.id)).forEach(t=>h('option',{value:t.id},ts,t.name)); ts.onchange=e=>{KM.theme=e.target.value; KM.sel=null; renderKMap();}; }
   const lg=$('#kmLegend'); lg.replaceChildren(); for(const [k,v] of Object.entries(KM_STYLE)){ const it=h('span',{class:'k'},lg); const s1=sv('svg',{width:34,height:10},it); sv('line',{x1:2,y1:5,x2:32,y2:5,stroke:'currentColor','stroke-width':1.4,'stroke-dasharray':v.dash},s1); h('span',null,it,v.name); }
-  const art=new Map(D.articles.map(a=>[a.id,a]));
+  const art=new Map(D.articles.map(a=>[a.id,a])); const thName=Object.fromEntries(D.themes.map(t=>[t.id,t.name]));
+  const isT=id=>id.startsWith('T:'); const nm=id=>isT(id)?'주제: '+thName[id.slice(2)]:klLabel(id)+' '+(art.get(id)?.title||'');
   let E=kmEdges().filter(e=>KM.types.has(e.type)&&art.has(e.a)&&art.has(e.b));
   if(KM.theme!=='all') E=E.filter(e=>art.get(e.a).themes.includes(KM.theme)||art.get(e.b).themes.includes(KM.theme));
-  const deg=new Map(); E.forEach(e=>{ deg.set(e.a,(deg.get(e.a)||0)+1); deg.set(e.b,(deg.get(e.b)||0)+1); });
+  const thSel=KM.sel&&isT(KM.sel)?KM.sel.slice(2):null;
+  if(KM.types.has('theme')){
+    const base=new Set(); E.forEach(e=>{ base.add(e.a); base.add(e.b); });
+    const ths=KM_TH.filter(t=>KM.theme==='all'||t===KM.theme);
+    const cand=thSel?D.articles.filter(a=>a.themes.includes(thSel)).map(a=>a.id):(base.size?[...base]:D.articles.filter(a=>a.themes.some(t=>ths.includes(t))&&a.themes.includes(KM.theme)).map(a=>a.id));
+    for(const id of cand) for(const t of art.get(id).themes) if(ths.includes(t)&&(!thSel||t===thSel)) E.push({a:'T:'+t,b:id,type:'theme'});
+    for(const t of ths) if(!E.some(e=>e.a==='T:'+t)) E.push({a:'T:'+t,b:'T:'+t,type:'self'});
+  }
+  const deg=new Map(); E.forEach(e=>{ if(e.type==='self'){ if(!deg.has(e.a)) deg.set(e.a,0); return; } deg.set(e.a,(deg.get(e.a)||0)+1); deg.set(e.b,(deg.get(e.b)||0)+1); });
+  E=E.filter(e=>e.type!=='self');
   const num=no=>{ const m=no.match(/제(\d+)조(?:의(\d+))?/); return m?(+m[1])*100+(+(m[2]||0)):0; };
   const lawOrder=D.laws.map(l=>l.id);
-  const COLW=128, X0=70, TOP=46, STEP=15, cols=KM_COLS.map(([f,name],i)=>({f,name,x:X0+i*COLW,laws:[]}));
+  const hasT=KM.types.has('theme'), COLW=128, X0=70, TOP=46, STEP=15, TX=X0, CX0=hasT?X0+150:X0;
+  const cols=KM_COLS.map(([f,name],i)=>({f,name,x:CX0+i*COLW,laws:[]}));
   const pos=new Map(); let maxY=TOP;
-  for(const c of cols){ let y=TOP; const ids=[...deg.keys()].filter(id=>kmFam(id)===c.f);
+  for(const c of cols){ let y=TOP; const ids=[...deg.keys()].filter(id=>!isT(id)&&kmFam(id)===c.f);
     const byLaw=new Map(); ids.forEach(id=>{ const l=id.split(':')[0]; if(!byLaw.has(l)) byLaw.set(l,[]); byLaw.get(l).push(id); });
     for(const l of [...byLaw.keys()].sort((a,b)=>lawOrder.indexOf(a)-lawOrder.indexOf(b))){ c.laws.push({l,y}); y+=16; for(const id of byLaw.get(l).sort((a,b)=>num(art.get(a).no)-num(art.get(b).no))){ pos.set(id,{x:c.x,y}); y+=STEP; } y+=10; }
     maxY=Math.max(maxY,y); }
-  const W=X0+KM_COLS.length*COLW, H=maxY+10;
+  if(hasT){ const tids=KM_TH.filter(t=>deg.has('T:'+t)); const gap=Math.max(34,Math.min(80,(maxY-TOP)/Math.max(1,tids.length))); tids.forEach((t,i)=>pos.set('T:'+t,{x:TX,y:TOP+20+i*gap})); maxY=Math.max(maxY,TOP+20+tids.length*gap); }
+  const W=CX0+KM_COLS.length*COLW, H=maxY+10;
   const box=$('#kmMap'); box.replaceChildren(); box.classList.toggle('sel',!!KM.sel);
   const svg=sv('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'조문 관계 맵'},box);
+  if(hasT){ sv('text',{x:TX,y:18,'text-anchor':'middle',class:'col-h'},svg).textContent='복원력 주제'; }
   for(const c of cols){ sv('text',{x:c.x,y:18,'text-anchor':'middle',class:'col-h'},svg).textContent=c.name; sv('line',{x1:c.x,y1:26,x2:c.x,y2:H-6,stroke:'var(--grid)'},svg);
     for(const L of c.laws){ const t0=klLawOf(L.l)?.name||L.l; const t1=sv('text',{x:c.x-4,y:L.y+2,class:'sub-h'},svg); t1.textContent=t0.length>15?t0.slice(0,14)+'…':t0; sv('title',null,t1).textContent=t0; } }
   const nb=new Set(); if(KM.sel){ nb.add(KM.sel); E.forEach(e=>{ if(e.a===KM.sel) nb.add(e.b); if(e.b===KM.sel) nb.add(e.a); }); }
@@ -2057,26 +2078,32 @@ function renderKMap(){
     if(p.x===q.x){ const bx=p.x+28+Math.min(60,Math.abs(q.y-p.y)*0.15); d=`M${p.x},${p.y} C${bx},${p.y} ${bx},${q.y} ${q.x},${q.y}`; }
     else { const mx=(p.x+q.x)/2; d=`M${p.x},${p.y} C${mx},${p.y} ${mx},${q.y} ${q.x},${q.y}`; }
     const on=KM.sel&&(e.a===KM.sel||e.b===KM.sel);
-    sv('path',{d,class:'ed'+(on?' on':''),'stroke-dasharray':KM_STYLE[e.type].dash},g); }
-  for(const [id,p] of pos){ const a=art.get(id); const cl='nd'+((deg.get(id)||0)>=4?' hub':'')+(nb.has(id)?' on':'')+(id===KM.sel?' cur':'');
-    const n=sv('g',{class:cl,transform:`translate(${p.x},${p.y})`,tabindex:0,role:'button','aria-label':klLabel(id)+' '+a.title},svg);
-    sv('circle',{r:id===KM.sel?5:3.6},n); sv('title',null,n).textContent=`${klLabel(id)} ${a.title} · 관계 ${deg.get(id)}개`;
-    sv('text',{x:7,y:3},n).textContent=a.no.replace('제','')+' '+a.title.slice(0,7);
+    sv('path',{d,class:'ed'+(on?' on':'')+(e.type==='theme'?' th':''),'stroke-dasharray':KM_STYLE[e.type].dash},g); }
+  for(const [id,p] of pos){ const T=isT(id); const a=T?null:art.get(id); const cl='nd'+(T?' tn':'')+(!T&&(deg.get(id)||0)>=4?' hub':'')+(nb.has(id)?' on':'')+(id===KM.sel?' cur':'');
+    const n=sv('g',{class:cl,transform:`translate(${p.x},${p.y})`,tabindex:0,role:'button','aria-label':nm(id)},svg);
+    if(T){ const tid=id.slice(2), all=D.articles.filter(x=>x.themes.includes(tid)).length; sv('rect',{x:-58,y:-11,width:116,height:22,rx:11},n); sv('text',{x:0,y:4,'text-anchor':'middle'},n).textContent=thName[tid]; sv('title',null,n).textContent=`${thName[tid]} · 전체 조문 ${all}개(누르면 모두 표시)`; }
+    else { sv('circle',{r:id===KM.sel?5:3.6},n); sv('title',null,n).textContent=`${nm(id)} · 관계 ${deg.get(id)}개`; sv('text',{x:7,y:3},n).textContent=a.no.replace('제','')+' '+a.title.slice(0,7); }
     const pick=()=>{ KM.sel=KM.sel===id?null:id; renderKMap(); }; n.addEventListener('click',pick); n.addEventListener('keydown',ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); pick(); } }); }
-  $('#kmCount').textContent=`조문 ${pos.size}개 · 관계 ${E.length}개`;
-  const info=$('#kmInfo'); info.replaceChildren();
-  if(!KM.sel){ const cross=E.filter(e=>kmFam(e.a)!==kmFam(e.b)); const fam=new Map(); cross.forEach(e=>{ const k=[kmFam(e.a),kmFam(e.b)].sort().join('|'); fam.set(k,(fam.get(k)||0)+1); });
-    const name=f=>(KM_COLS.find(c=>c[0]===f)||[0,f])[1];
-    h('p',{class:'note'},info,'점을 누르면 그 조문의 관계가 여기에 나옵니다. 지금 보이는 관계 가운데 법령군을 건너는 연결이 많은 순서입니다.');
+  const nArt=[...pos.keys()].filter(x=>!isT(x)).length;
+  $('#kmCount').textContent=`조문 ${nArt}개 · 관계 ${E.filter(e=>e.type!=='theme').length}개 · 주제 연결 ${E.filter(e=>e.type==='theme').length}개`;
+  const info=$('#kmInfo'); info.replaceChildren(); const name=f=>(KM_COLS.find(c=>c[0]===f)||[0,f])[1];
+  if(!KM.sel){ const cross=E.filter(e=>e.type!=='theme'&&kmFam(e.a)!==kmFam(e.b)); const fam=new Map(); cross.forEach(e=>{ const k=[kmFam(e.a),kmFam(e.b)].sort().join('|'); fam.set(k,(fam.get(k)||0)+1); });
+    h('p',{class:'note'},info,'조문 점을 누르면 그 조문의 관계가, 왼쪽 복원력 주제를 누르면 그 주제를 다루는 조문 전체가 법령군별로 드러납니다. 아래는 법령군을 건너는 연결이 많은 순서입니다.');
     const ul=h('ul',{class:'note',style:'columns:2;margin:6px 0 0;padding-left:18px'},info); [...fam].sort((a,b)=>b[1]-a[1]).slice(0,12).forEach(([k,n])=>{ const [x,y]=k.split('|'); h('li',null,ul,`${name(x)} ↔ ${name(y)}: ${n}개`); });
     const iso=KM_COLS.filter(([f])=>!cross.some(e=>kmFam(e.a)===f||kmFam(e.b)===f)).map(c=>c[1]); if(iso.length) h('p',{class:'note'},info,`다른 법령군과 연결이 없는 열: ${iso.join(', ')}`);
     return; }
-  const a=art.get(KM.sel); const hd=h('p',null,info); h('b',null,hd,klLabel(KM.sel)+' '+a.title+'  '); h('button',{type:'button',class:'btn',onclick:()=>klFocus(KM.sel)},hd,'원문 보기');
+  if(thSel){ const L=D.articles.filter(a=>a.themes.includes(thSel)); h('p',null,info).append(Object.assign(document.createElement('b'),{textContent:`주제: ${thName[thSel]} — 조문 ${L.length}개`}));
+    const byF=new Map(); L.forEach(a=>{ const f=kmFam(a.id); if(!byF.has(f)) byF.set(f,[]); byF.get(f).push(a); });
+    const ul=h('ul',{class:'note',style:'columns:2;margin:6px 0 8px;padding-left:18px'},info); KM_COLS.forEach(([f,n])=>h('li',null,ul,`${n}: ${(byF.get(f)||[]).length}개`));
+    const none=KM_COLS.filter(([f])=>!(byF.get(f)||[]).length).map(c=>c[1]); if(none.length) h('p',{class:'note'},info,`이 주제를 다루는 조문이 없는 법령군: ${none.join(', ')}`);
+    for(const [f,n] of KM_COLS){ const A2=byF.get(f); if(!A2) continue; h('div',{class:'note',style:'margin-top:8px;font-weight:600'},info,`${n} ${A2.length}개`); const r=h('div',{class:'refs'},info); A2.slice(0,40).forEach(a=>h('button',{type:'button',title:a.title,onclick:()=>klFocus(a.id)},r,klLabel(a.id)+' '+a.title.slice(0,12))); if(A2.length>40) h('span',{class:'note'},r,`외 ${A2.length-40}개`); }
+    h('p',{class:'note',style:'margin-top:8px'},info,'주제 태그는 조문 제목·본문의 단어로 붙인 기계 분류입니다(예: \'신고\'는 인허가 신고도 잡습니다).');
+    return; }
+  const a=art.get(KM.sel); const hd=h('p',null,info); h('b',null,hd,nm(KM.sel)+'  '); h('button',{type:'button',class:'btn',onclick:()=>klFocus(KM.sel)},hd,'원문 보기');
   const rel=E.filter(e=>e.a===KM.sel||e.b===KM.sel);
   for(const [t,st] of Object.entries(KM_STYLE)){ const L=rel.filter(e=>e.type===t); if(!L.length) continue; h('div',{class:'note',style:'margin-top:8px;font-weight:600'},info,`${st.name} ${L.length}개`);
-    const r=h('div',{class:'refs'},info); for(const e of L){ const o=e.a===KM.sel?e.b:e.a; const dir=t==='cite'||t==='deleg'?(e.a===KM.sel?'→ ':'← '):''; const extra=e.score?` (${e.score.toFixed(2)})`:e.why?` · ${e.why.join(', ')}`:''; h('button',{type:'button',title:art.get(o).title,onclick:()=>{ KM.sel=o; renderKMap(); }},r,dir+klLabel(o)+' '+art.get(o).title.slice(0,12)+extra); } }
+    const r=h('div',{class:'refs'},info); for(const e of L){ const o=e.a===KM.sel?e.b:e.a; const dir=t==='cite'||t==='deleg'?(e.a===KM.sel?'→ ':'← '):''; const extra=e.score?` (${e.score.toFixed(2)})`:e.why?` · ${e.why.join(', ')}`:''; h('button',{type:'button',title:nm(o),onclick:()=>{ KM.sel=o; renderKMap(); }},r,dir+(isT(o)?thName[o.slice(2)]:klLabel(o)+' '+art.get(o).title.slice(0,12))+extra); } }
 }
-
 
 /* ---------- 분야별 복원력 ---------- */
 const SEC_ORDER=['telecom','aidc','power','health','finance','broadcast','transport','public','defense'];
