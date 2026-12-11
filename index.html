@@ -804,8 +804,12 @@ function openEv(id){ if(PAGE==='res'){ location.href=MAIN_URL+'#'+encodeURICompo
 const NOW = DATA.now || '2026-12-09';
 const $ = s => document.querySelector(s);
 const SVGNS = 'http://www.w3.org/2000/svg';
-function sv(tag, attrs, parent, text){ const n=document.createElementNS(SVGNS,tag); if(attrs) for(const k in attrs){ if(attrs[k]!=null) n.setAttribute(k,attrs[k]); } if(text!=null) n.textContent=text; if(parent) parent.appendChild(n); return n; }
-function h(tag, attrs, parent, text){ const n=document.createElement(tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v==null) continue; if(k==='class') n.className=v; else if(k==='style') n.style.cssText=v; else if(k.startsWith('on')) n.addEventListener(k.slice(2),v); else n.setAttribute(k,v); } if(text!=null) n.textContent=text; if(parent) parent.appendChild(n); return n; }
+function sv(tag, attrs, parent, text){ const n=document.createElementNS(SVGNS,tag); if(attrs) for(const k in attrs){ if(attrs[k]!=null&&!(URL_ATTR.has(k)&&unsafeUrl(attrs[k]))) n.setAttribute(k,attrs[k]); } if(text!=null) n.textContent=text; if(parent) parent.appendChild(n); return n; }
+// 링크 주소는 http(s)·상대 주소(#, /, ?)만 허용한다. 자료(출처 URL 등)는 자동 갱신이 웹에서 모아 오므로 javascript: 같은 스킴은 버린다
+// 브라우저처럼 제어 문자·공백(탭·줄바꿈 포함)을 지운 뒤 스킴을 본다('java\tscript:' 우회 방지). 스킴이 있으면 http(s)만, 없으면 상대 주소로 허용
+const unsafeUrl=v=>{ const t=String(v).replace(/[\u0000-\u0020\u007f-\u009f]/g,''); return /^[a-z][a-z0-9+.\-]*:/i.test(t)&&!/^https?:/i.test(t); };
+const URL_ATTR=new Set(['href','src','xlink:href','action','formaction']);
+function h(tag, attrs, parent, text){ const n=document.createElement(tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v==null) continue; if(URL_ATTR.has(k)&&unsafeUrl(v)) continue; if(k==='class') n.className=v; else if(k==='style') n.style.cssText=v; else if(k.startsWith('on')) n.addEventListener(k.slice(2),v); else n.setAttribute(k,v); } if(text!=null) n.textContent=text; if(parent) parent.appendChild(n); return n; }
 function tOf(d){ const p=String(d).split('-').map(Number); return Date.UTC(p[0], (p[1]||7)-1, p[2]||(p[1]?15:1)); }
 const DAY=864e5, MONTH=30.44*DAY;
 const fmtD = d => { const p=String(d).split('-'); return p[0]+(p[1]?'.'+(+p[1]):'')+(p[2]?'.'+(+p[2]):''); };
@@ -1130,7 +1134,7 @@ function tilesInto(sel){ const tl=typeof sel==='string'?$(sel):sel; if(!tl) retu
 
 // 출처 링크 줄
 function srcLinks(parent,sources,n=3){ if(!sources?.length) return null; const sx=h('span',{class:'note'},parent);
-  sources.slice(0,n).forEach((src,i)=>{ if(i) sx.append(' · '); h('a',{href:src.url,target:'_blank',rel:'noopener'},sx,src.outlet||src.title||'출처'); }); return sx; }
+  sources.slice(0,n).forEach((src,i)=>{ if(i) sx.append(' · '); const lab=src.outlet||src.title||'출처'; if(/^https?:\/\//i.test(src.url||'')) h('a',{href:src.url,target:'_blank',rel:'noopener'},sx,lab); else sx.append(lab); }); return sx; }
 
 // 확인 정도: 대시보드 전체에서 한 척도로 쓴다
 // stated(원인 분류)·confirmed(복구 불가 피해) → 확인, partial → 일부 확인, inferred → 추정, claimed → 주장, verified:false → 원문 미확인
