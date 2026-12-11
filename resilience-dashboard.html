@@ -869,7 +869,7 @@ const PERIODS={all:['2022-10-01',NOW_END,'전체'], y2023:['2023-01-01','2023-12
 const S={period:'all', view:'both', ai:false, q:'', zoom:1, sel:null, tab:'tl', shown:60, links:true, surge:true, surgeSel:null};
 function inFilter(e){
   const [a,b]=PERIODS[S.period];
-  if(e.t<tOf(a)||e.t>tOf(b)) return false;
+  if((S.period!=='all'&&e.t<tOf(a))||e.t>tOf(b)) return false; // '전체'는 시작일 이전 사건도 넣고 연표 왼쪽 '이전' 칸에 압축해 그림
   if(S.view==='kr' && e.region!=='KR') return false;
   if(S.view==='intl' && e.region==='KR') return false;
   if(S.ai && !e.ai_related) return false;
@@ -899,9 +899,11 @@ function renderTimeline(){
   const perMonth=[0,14,34,70][S.zoom];
   const W=Math.max(avail, Math.round(months*perMonth));
   const PADX=14;
-  const x=t=>PADX+(t-t0)/(t1-t0)*(W-2*PADX);
   const AXH=52;
   const shown=EV.filter(inFilter);
+  // 시작일 이전 사건(배경 이정표 등)은 축 왼쪽 좁은 '이전' 칸에 시간 순서대로 고르게 놓는다(축 끊김)
+  const preT=[...new Set(shown.filter(e=>e.t<t0).map(e=>e.t))].sort((p,q)=>p-q), PRE=preT.length?Math.min(70,26+preT.length*7):0;
+  const x=t=>t<t0?PADX+4+(preT.length>1?preT.indexOf(t)/(preT.length-1):.5)*(PRE-18):PADX+PRE+(t-t0)/(t1-t0)*(W-2*PADX-PRE);
   // 줄별 배치: 같은 x 근처는 위아래로 엇갈려 쌓음
   const lanes=LANES.map(l=>{
     const items=shown.filter(e=>e.track===l.track).sort((p,q)=>p.t-q.t);
@@ -930,6 +932,12 @@ function renderTimeline(){
     else if(perMonth>=14||months<14) sv('text',{x:xx+3,y:14},ax,(m+1)+'월');
   }
   sv('line',{x1:0,x2:W,y1:AXH,y2:AXH,style:'stroke:var(--rule)'},ax);
+  if(PRE){ const xb=PADX+PRE-7, y1s=new Date(preT[0]).getUTCFullYear(), g=sv('g',null,ax);
+    sv('rect',{x:0,y:AXH,width:xb,height:H-AXH,style:'fill:var(--ink);opacity:.035'},g);
+    sv('line',{x1:xb,x2:xb,y1:6,y2:H,style:'stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3'},g);
+    sv('text',{x:4,y:14,style:'fill:var(--ink-2);font-weight:500'},g,'이전');
+    sv('text',{x:4,y:28,style:'fill:var(--ink-3);font-size:10px'},g,`${y1s}~`);
+    g.addEventListener('pointerenter',ev=>showTip(ev,[['b','축 끊김: '+fmtD(a)+' 이전'],['',`배경 사건 ${shown.filter(e=>e.t<t0).length}건을 시간 순서대로 고르게 놓았습니다(간격은 실제 시간과 다름).`]])); g.addEventListener('pointermove',moveTip); g.addEventListener('pointerleave',hideTip); }
   // 사고 급증기 띠와 계기 선 (data/triggers.json, 분석자 정리)
   const TG=S.surge&&DATA.triggers?.items?.length?DATA.triggers:null, trigPos=[];
   if(TG){ const bd=TG.band; if(bd){ const xa=x(Math.max(t0,tOf(bd.from))), xb=x(Math.min(t1,tOf(bd.to)));
