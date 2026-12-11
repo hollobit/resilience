@@ -1170,7 +1170,7 @@ function dataListDraw(tb){ const sp=tb._spec, S=sp.state;
   const mo=sp.more&&$(sp.more); if(mo) mo.hidden=F.length<=S.shown; }
 
 // 장 끝 '자료 기준': 기준일·판단 주체·자료 파일 (build.mjs가 DATA.chapMeta를 만든다)
-const JUDGED={analyst:'분석자 정리·판단',source:'원문 인용',mixed:'원문 인용과 분석자 정리'};
+const JUDGED={analyst:'분석자 정리·판단',source:'원문 인용',mixed:'원문 인용과 분석자 정리',rule:'규칙 초안과 분석자 판정'};
 function chapFoot(id){ const sec=document.getElementById(id), m=DATA.chapMeta?.[id]; if(!sec||!m||sec.querySelector(':scope > .chap-foot')) return;
   const f=h('div',{class:'chap-foot'}); const pg=sec.querySelector(':scope > .cv-pager'); if(pg) sec.insertBefore(f,pg); else sec.append(f);
   h('b',null,f,'자료 기준');
@@ -2449,7 +2449,7 @@ function renderOutages(){
       ['사건',(o,td)=>{ evLink(td,o.id,o.title); const tg=[o.ai?'AI 정황':null,o.manual?'수작업 전환':null].filter(Boolean); if(tg.length) h('div',{class:'note'},td,tg.join(' · ')); }],
       ['멈춘 것',(o,td)=>{ td.append(o.scope_ko); if(o.basis) h('div',{class:'note'},td,o.basis); }],
       ['중단 유형',o=>OUT_KIND[o.kind]||o.kind],
-      ['기간',o=>o.dur_ko||'—',{style:'white-space:nowrap'}],
+      ['기간',(o,td)=>{ td.append(o.dur_ko||'—'); if(o.rto) h('div',{class:'note',title:o.rto.basis},td,o.rto.met==null?`허용 ${o.rto.h}시간 · 기간 모름`:`허용 ${o.rto.h}시간 ${o.rto.met?'이내':'초과'}`); },{style:'white-space:nowrap'}],
       ['복구',o=>OUT_ST[o.status]||o.status,{style:'white-space:nowrap'}]]});
 }
 /* 서비스 중단(routage): 분야 간 의존(분야별 장의 SEC_DEP)과 실제 중단 사건. 중단 사건 분야 이름을 분야 id에 대응시킨다 */
@@ -2465,6 +2465,96 @@ function renderOutDep(){ const tb=$('#outDep'); if(!tb||!DATA.outages) return; t
     h('td',{style:'white-space:nowrap'},tr,d.length?durTxt(median(d)):'—'); h('td',null,tr,down.join(', ')||'—'); h('td',null,tr,up.join(', ')||'—'); }
   const n9=L.filter(o=>OUT_SEC_ID[o.sector]).length;
   $('#outDepNote').textContent=`분야 간 의존은 「분야별 복원력」 장의 분석자 정리(앞 분야가 멈추면 뒤 분야가 멈춘다)입니다. 중단 사건 ${L.length}건 가운데 9개 분야에 대응하는 ${n9}건을 셌고, 유통·제조·교육 등은 뺐습니다. 의존 사슬의 위쪽(전력·통신)일수록 멈추면 번지는 범위가 넓지만 사건 기록은 적습니다. 실제로 다른 분야까지 번졌는지는 사건 요약만으로 확인하지 못했습니다. 건수를 누르면 아래 목록이 그 분야로 걸러집니다.`; }
+/* ---------- 복원력으로 본 사고 (rclass) ----------
+   자료: DATA.resClass (build.mjs가 scripts/res-class.mjs 규칙과 res-incidents.json res 판정으로 본편 사고 전부를 분류)
+   축: 기능 피해(i) · 무너진 단계(ph, 여럿) · 피해 범위(sc) · 중단 원인(ca, 기능 중단만) · 허용 시간(rto, 기준 있는 분야만) */
+const RC_IMP=['A','B','C','D','E','U'], RC_PH=['anticipate','withstand','recover','adapt'];
+const RC={region:'all',imp:'all',ph:'all',sc:'all',src:'all',q:'',shown:80,mx:'all'};
+const RC_SHADE={A:82,B:62,C:42,D:28,E:18,U:8};   // 화면 장치는 먹색 농도로만 구분
+const rcReg=o=>o.region==='KR'?'kr':'intl';
+const rcKey=k=>k.replace('KR|','한국 ').replace('INTL|','해외 ');
+const rcL=(ax,k)=>DATA.resClass?.labels?.[ax]?.[k]?.[0]||k;
+function rcGo(imp,ph,region){ Object.assign(RC,{imp,ph,region,sc:'all',src:'all',shown:80}); setHash(`rclass--${imp}-${ph}${region==='all'?'':'-'+region}`); renderRcList(); $('#rcList')?.scrollIntoView({block:'start'}); }
+
+function renderRcDef(){ const b=$('#rcDef'), R=DATA.resClass; if(!b||!R) return; b.replaceChildren();
+  const g=h('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px'},b);
+  const card=(q,src,axis,list)=>{ const c=h('div',{style:'border:1px solid var(--rule);border-radius:6px;padding:12px 14px'},g);
+    h('b',{style:'display:block;margin-bottom:4px'},c,q); h('p',{class:'note',style:'margin:0 0 8px'},c,src);
+    h('div',{class:'flabel',style:'margin-bottom:4px'},c,axis); const ul=h('ul',{style:'margin:0;padding-left:18px;font-size:13px'},c);
+    for(const [k,[n,d]] of list){ const li=h('li',null,ul); h('b',null,li,(k.length===1?k+' ':'')+n); if(d) li.append(' — '+d); } };
+  card('지키는 것은 시스템이 아니라 기능·임무다','NIST SP 800-160 v2: 사이버 자원에 의존하는 임무·업무 목표를 공격 속에서도 달성. RFC 4949: 불리한 조건에도 운영 유지.','축 1 · 기능에 생긴 피해',RC_IMP.map(k=>[k,R.labels.impact[k]]));
+  card('복원력은 단계로 이어지는 능력이다','NIST SP 800-160 v2: 예상·견딤·복구·적응. EU CER 지침: 예방·보호·대응·저항·완화·흡수·수용·복구. ISO 22300: 흡수·적응.','축 2 · 무너진 단계(여럿 가능)',RC_PH.map(k=>[k,R.labels.phase[k]]));
+  card('복구에는 허용 시간이 있다','IEC 60050-192: 허용 가능한 시간 안에 기능을 되찾음. ISO/IEC 22989: 사고 뒤 빠르게 운영 상태 회복.','기준 · 허용 시간(법령 수치가 있는 분야만)',[...R.rto.map(r=>[r.key,[rcKey(r.key)+` ${r.h}시간`,r.basis]]),['',['그 밖의 분야','법령에 복구 시간 수치가 없어 기간만 적음']]]);
+  card('공격만이 아니라 사고·결함도 센다','CNSSI 4009(PPD-21): 고의적 공격, 사고, 자연 발생 위협을 견디고 복구. RFC 4949: 자연 현상·우발적 행위·공격.','보조 축 · 피해 범위와 중단 원인',[...Object.entries(R.labels.scope).map(([k,v])=>['',v]),...Object.entries(R.labels.cause).map(([k,v])=>['',['중단 원인: '+v[0],v[1]]])]);
+  const p=h('p',{class:'note',style:'margin-top:8px'},b); p.append('정의 원문은 '); h('a',{href:'#concepts'},p,'「개념과 용어」'); p.append(' 장에 있습니다. 「서비스 중단 사건」 장은 공격으로 멈춘 사고만 담으므로, 이 장의 기능 중단에는 결함·사고로 멈춘 경우가 더 들어 있습니다.'); }
+
+function renderRcMatrix(){ const R=DATA.resClass, tb=$('#rcMatrix'); if(!R||!tb) return;
+  seg('#rcMxRegion',[['all','전체'],['kr','국내'],['intl','해외']],()=>RC.mx,v=>{ RC.mx=v; renderRcMatrix(); });
+  const L=R.items.filter(o=>RC.mx==='all'||rcReg(o)===RC.mx), cols=[...RC_PH,'none'];
+  const hit=(o,ph)=>ph==='none'?!o.ph.length:o.ph.includes(ph);
+  const mx=Math.max(1,...RC_IMP.flatMap(i=>cols.map(ph=>L.filter(o=>o.i===i&&hit(o,ph)).length)));
+  tb.replaceChildren(); const r0=h('tr',null,h('thead',null,tb)); h('th',null,r0,'기능 피해 \\ 무너진 단계');
+  cols.forEach(ph=>h('th',{class:'num'},r0,ph==='none'?'신호 없음':rcL('phase',ph))); h('th',{class:'num'},r0,'사고');
+  const body=h('tbody',null,tb);
+  for(const i of RC_IMP){ const A=L.filter(o=>o.i===i); const tr=h('tr',null,body); const th=h('td',null,tr);
+    const b=h('button',{type:'button',class:'linkish',style:'background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left'},th); h('b',null,b,`${i} ${rcL('impact',i)}`); b.addEventListener('click',()=>rcGo(i,'all',RC.mx));
+    for(const ph of cols){ const n=A.filter(o=>hit(o,ph)).length; const td=h('td',{class:'num mc'+(n?' on':''),style:n?`background:color-mix(in srgb,var(--ink) ${Math.round(6+n/mx*58)}%,transparent);color:${n/mx>.55?'var(--bg)':'inherit'};cursor:pointer`:''},tr,n?String(n):'·');
+      if(n){ td.title=`${rcL('impact',i)} · ${ph==='none'?'단계 신호 없음':rcL('phase',ph)+' 실패'}: ${n}건 (누르면 목록)`; td.addEventListener('click',()=>rcGo(i,ph,RC.mx)); } }
+    h('td',{class:'num'},tr,`${A.length} (${pctOf(A.length,L.length)}%)`); }
+  $('#rcMxNote').textContent=`칸 숫자는 사고 건수입니다(${RC.mx==='all'?'전체':RC.mx==='kr'?'국내':'해외'} ${L.length}건). 한 사고가 여러 단계에서 무너졌으면 그 칸마다 셉니다. 그래서 행의 칸을 더하면 오른쪽 사고 수보다 클 수 있습니다. 칸을 누르면 아래 목록이 그 조합으로 걸러집니다. 해외는 주요 사고 위주로 모았으므로 지역끼리 건수를 비교하지 말고, 지역 안 분포만 보세요.`; }
+
+function renderRcComp(){ const R=DATA.resClass, b=$('#rcComp'); if(!R||!b) return; b.replaceChildren();
+  $('#rcCompNote').textContent='지역마다 그 지역 사고 전체를 100으로 놓은 비율입니다. 막대 농도는 기능 피해의 무게 순서(중단이 가장 진함)입니다.';
+  for(const [r,nm] of [['kr','국내'],['intl','해외']]){ const A=R.items.filter(o=>rcReg(o)===r); if(!A.length) continue;
+    const row=h('div',{class:'ob-row',style:'grid-template-columns:70px 1fr'},b); const lab=h('span',null,row); h('span',{class:'dot',style:`background:${regionDot(r==='kr'?'KR':'X')};margin-right:5px`},lab); lab.append(nm);
+    const bar=h('div',{class:'ob-bar',style:'height:22px'},row);
+    for(const i of RC_IMP){ const n=A.filter(o=>o.i===i).length; if(!n) continue; const pc=n/A.length*100;
+      const s=h('span',{style:`width:${pc}%;background:color-mix(in srgb,var(--ink) ${RC_SHADE[i]}%,transparent);color:${RC_SHADE[i]>50?'var(--bg)':'var(--ink)'};font-size:11px;line-height:22px;text-align:center;overflow:hidden;white-space:nowrap;cursor:pointer`,title:`${nm} ${rcL('impact',i)} ${Math.round(pc)}%`},bar,pc>=6?`${i} ${Math.round(pc)}%`:'');
+      s.addEventListener('click',()=>rcGo(i,'all',r)); } }
+  const lg=h('div',{class:'note',style:'margin-top:6px;display:flex;flex-wrap:wrap;gap:10px'},b);
+  RC_IMP.forEach(i=>{ const s=h('span',null,lg); h('span',{style:`display:inline-block;width:10px;height:10px;margin-right:4px;background:color-mix(in srgb,var(--ink) ${RC_SHADE[i]}%,transparent);border:1px solid var(--rule)`},s); s.append(`${i} ${rcL('impact',i)}`); }); }
+
+function renderRcRto(){ const R=DATA.resClass, b=$('#rcRto'); if(!R||!b) return; b.replaceChildren();
+  const A=R.items.filter(o=>o.i==='A'), known=A.filter(o=>o.dur), fault=A.filter(o=>o.ca==='fault');
+  $('#rcRtoNote').textContent='복구에 허용 시간이 있다는 정의를 사고에 대 봤습니다. 법령에 복구 시간 수치가 있는 분야는 한국 금융뿐이라, 나머지 분야는 기간을 알 수 있는지만 봅니다.';
+  const t=tilesInto(h('div',{class:'tiles',style:'margin:0 0 10px'},b));
+  t(`${known.length} / ${A.length}`,'중단 기간이 알려진 기능 중단',`${pctOf(A.length-known.length,A.length)}%는 기간을 알 수 없음`);
+  t(`${A.filter(o=>o.st==='unknown'||o.st==null).length}건`,'복구 상태를 알 수 없음','공개 보도에 복구 여부가 없음');
+  t(`${fault.length}건`,'결함·사고로 멈춤','「서비스 중단」 장에는 없는 사고');
+  for(const r of R.rto){ const F=R.items.filter(o=>o.rto&&o.rto.h===r.h&&`${o.region==='KR'?'KR':'INTL'}|`===r.key.split('|')[0]+'|');
+    const k=F.filter(o=>o.rto.met!=null), over=k.filter(o=>o.rto.met===false);
+    t(`${over.length} / ${k.length}`,`${rcKey(r.key)} 허용 시간(${r.h}시간) 초과`,`기간 모름 ${F.length-k.length}건`);
+    const box=h('div',{class:'gap-list',style:'margin-top:6px'},b); h('p',{class:'note'},box,`${r.basis}. 기간이 알려진 사고:`);
+    for(const o of k.sort((p,q)=>q.date.localeCompare(p.date))){ const row=h('div',{class:'lawrow'},box); h('span',{class:'note'},row,fmtD(o.date)); const tt=h('b',null,row); evLink(tt,o.id,o.title); h('span',null,row,`${o.dur} · ${o.rto.met?'허용 시간 이내':'허용 시간 초과'}`); } } }
+
+function renderRcList(){ const R=DATA.resClass, tb=$('#rcTbl'); if(!R||!tb) return;
+  $('#rcNote').textContent=(R.note||'')+' 확인 정도는 모두 추정(보도 요약 기준)입니다.';
+  dataList({state:RC,items:R.items,table:'#rcTbl',count:'#rcCount',more:'#rcMore',search:'#rcQ',
+    seg:['#rcRegion',[['all','전체'],['kr','국내'],['intl','해외']],'region',v=>setHash(`rclass--${RC.imp}-${RC.ph}${v==='all'?'':'-'+v}`)],
+    selects:[['#rcImpact','imp',[['all','모든 기능 피해'],...RC_IMP.map(i=>[i,`${i} ${rcL('impact',i)}`])]],
+             ['#rcPhase','ph',[['all','모든 단계'],...RC_PH.map(k=>[k,rcL('phase',k)+' 실패']),['none','단계 신호 없음']]],
+             ['#rcScope','sc',[['all','모든 범위'],...Object.keys(R.labels.scope).map(k=>[k,rcL('scope',k)])]],
+             ['#rcSrc','src',[['all','규칙·분석자'],['rule','규칙 판정'],['analyst','분석자 판정']]]],
+    filter:o=>(RC.region==='all'||rcReg(o)===RC.region)&&(RC.imp==='all'||o.i===RC.imp)&&(RC.ph==='all'||(RC.ph==='none'?!o.ph.length:o.ph.includes(RC.ph)))&&(RC.sc==='all'||o.sc===RC.sc)&&(RC.src==='all'||o.src===RC.src),
+    text:o=>[o.title,REGION_NAME[o.region]||o.region,rcL('impact',o.i),...o.ph.map(p=>rcL('phase',p)),rcL('scope',o.sc),o.basis||''].join(' '),
+    sort:(p,q)=>q.date.localeCompare(p.date), rowId:o=>'rc-'+o.id,
+    cols:[['날짜',o=>fmtD(o.date),{class:'num',style:'white-space:nowrap'}],
+      ['지역',(o,td)=>{ regionCell(td,o.region); }],
+      ['사고',(o,td)=>{ evLink(td,o.id,o.title); }],
+      ['기능 피해',(o,td)=>{ td.append(`${o.i} ${rcL('impact',o.i)}`); if(o.ca) h('div',{class:'note'},td,'원인: '+rcL('cause',o.ca)); if(o.irr) h('div',{class:'note'},td,'되돌릴 수 없음'); }],
+      ['무너진 단계',o=>o.ph.length?o.ph.map(p=>rcL('phase',p)).join(' · '):'—'],
+      ['범위',o=>rcL('scope',o.sc)],
+      ['복구',o=>o.i!=='A'?'—':o.rto?(o.rto.met==null?`기간 모름 (기준 ${o.rto.h}시간)`:`${o.dur} · ${o.rto.met?'이내':'초과'}`):(o.dur||'기간 모름')],
+      ['판정',(o,td)=>{ td.append(o.src==='analyst'?'분석자':'규칙'); if(o.basis) h('div',{class:'note'},td,o.basis); }]]}); }
+
+function renderRcRead(){ const R=DATA.resClass, b=$('#rcRead'); if(!R||!b) return; b.replaceChildren(); const L=R.items, n=L.length;
+  const c=i=>L.filter(o=>o.i===i).length, A=L.filter(o=>o.i==='A');
+  const P=[
+    `본편 사고 ${n}건 가운데 기능이 멈추거나(${c('A')}건) 왜곡·탈취된(${c('B')}건) 사고는 ${pctOf(c('A')+c('B'),n)}%입니다. ${pctOf(c('C'),n)}%는 기능은 돌아가고 정보만 나간 기밀 손실입니다. 본편 사고 목록은 대부분 기밀성 사고이므로, 복원력 지표를 사고 건수 전체로 재면 기능 피해가 묻힙니다.`,
+    `복구 단계는 거의 잴 수 없습니다. 기능 중단 ${A.length}건 가운데 중단 기간이 알려진 것은 ${A.filter(o=>o.dur).length}건입니다. 사고 신고·공시에 중단 시간과 복구 시점을 적게 하지 않으면 복구 목표를 세워도 지켰는지 확인할 수 없습니다.`,
+    `'예상 실패'는 보안 부채 분류(알려진 약점 방치, 1~4)에서 왔습니다. 원인이 공개되지 않은 사고가 많아 단계 신호가 하나도 없는 사고가 ${pctOf(L.filter(o=>!o.ph.length).length,n)}%입니다. 견딤(확산·장기 미탐지)과 적응(재발) 실패는 보도에 잘 드러나지 않아 실제보다 적게 잡혔을 가능성이 큽니다.`,
+    `분류는 scripts/res-class.mjs 규칙이 사건 요약의 단어와 기존 판정으로 만든 초안이고, 규칙이 틀린 ${L.filter(o=>o.src==='analyst').length}건은 분석자가 고쳤습니다(목록의 '판정' 열). 새 사고는 자동 갱신 때 규칙으로 분류됩니다.`];
+  for(const t of P) h('p',null,b,t); }
 /* ---------- 복원력 대시보드 ---------- */
 /* 한눈에 보기(resov): 핵심 수치 칸 */
 function renderResovTiles(){
@@ -2957,7 +3047,7 @@ function renderResAll(){
    CHAP_W: 폭을 재는 장의 진입 함수. 숨은 장에서 그려졌으면 그 장이 처음 보일 때 다시 그린다.
    숨은 장 안의 요소로 scrollIntoView하면 그 장을 먼저 연다(검색·장 사이 이동이 그대로 동작). */
 // 장마다 진입 함수 하나(src/js/33-chapters.js의 chap_장id). 장 순서는 build.mjs RES_IDS가 정한다
-const CHAP_IDS=['resov','concepts','rthreat','routage','rirrev','rkr','rintl','rsector','rlaw','rkrlaw','rtech','rarxiv','rresp','rrecov','rassess','tf','rlog','resmethod'];
+const CHAP_IDS=['resov','concepts','rthreat','rclass','routage','rirrev','rkr','rintl','rsector','rlaw','rkrlaw','rtech','rarxiv','rresp','rrecov','rassess','tf','rlog','resmethod'];
 const CHAP_R=Object.fromEntries(CHAP_IDS.map(id=>[id,['chap_'+id]]));
 const CHAP_W=new Set(['chap_rresp','chap_routage']);
 const CV={cur:null,done:new Set(),vis:new Set(),ran:new Set(),on:false};
@@ -3010,6 +3100,7 @@ function cvInit(){ const wrap=$('.wrap'), hd=wrap?.querySelector('header'); if(!
 function chap_resov(){ renderResovTiles(); renderResovRecent(); renderResovNext(); }
 function chap_concepts(){ chapTiles('concepts'); renderGlossary(); renderOntology(); }
 function chap_rthreat(){ chapTiles('rthreat'); renderBeyondText(); renderThreats(); }
+function chap_rclass(){ chapTiles('rclass'); renderRcDef(); renderRcMatrix(); renderRcComp(); renderRcRto(); renderRcList(); renderRcRead(); }
 function chap_routage(){ renderOutages(); renderOutDep(); }
 function chap_rirrev(){ renderIrrev(); renderIrWatch(); }
 function chap_rkr(){ chapTiles('rkr'); renderKrStatus(); renderResEvents('kr'); }
@@ -3039,6 +3130,12 @@ const CHAP_TILES={
     t(`${T.filter(x=>x.ring==='kr').length}개`,'국내에서 이미 발생',`해외 발생 ${T.filter(x=>x.ring==='intl').length} · 시연 ${T.filter(x=>x.ring==='demo').length} · 전망 ${T.filter(x=>x.ring==='horizon').length}`);
     t(`${pctOf(T.filter(x=>x.trend==='up'||x.trend==='new').length,T.length)}%`,'커지거나 새로 생긴 위협','추세는 분석자 판단');
     const hit=U.filter(u=>L.some(o=>o.ur===u.id)).length; t(`${hit} / ${U.length}`,'현실이 된 허용할 수 없는 위험','「복구할 수 없는 피해 사건」 장과 연결'); },
+  rclass:t=>{ const R=DATA.resClass; if(!R) return; const L=R.items, n=L.length, c=i=>L.filter(o=>o.i===i).length, A=L.filter(o=>o.i==='A');
+    t(`${n}건`,'분류한 본편 사고',`분석자 판정 ${L.filter(o=>o.src==='analyst').length}건, 나머지는 규칙`);
+    t(`${pctOf(c('A')+c('B'),n)}%`,'기능이 멈추거나 왜곡된 사고',`중단 ${c('A')} · 왜곡·탈취 ${c('B')}`);
+    t(`${pctOf(c('C'),n)}%`,'정보만 나간 기밀 손실','기능은 계속 돌아감');
+    t(`${pctOf(A.length-A.filter(o=>o.dur).length,A.length)}%`,'중단 기간을 알 수 없는 기능 중단','복구 단계 측정 공백');
+    t(`${pctOf(L.filter(o=>!o.ph.length).length,n)}%`,'무너진 단계를 알 수 없는 사고','대부분 원인 미공개'); },
   rkr:t=>{ const E=(DATA.resEvents||[]).filter(e=>e.region==='KR'), RC=(DATA.resilience?.recovery_cases||[]).filter(c=>c.region==='KR'), O=(DATA.outages?.items||[]).filter(o=>o.region==='KR');
     t(`${E.length}건`,'복원력 관련 국내 사건','가용성·복구·대응 체계 관련');
     t(`${RC.length}건`,'국내 복구 사례','공격·인지·중단·복구 시간');
@@ -3440,6 +3537,7 @@ function gsBuild(){
       for(const u of TH.unacceptable||[]) add('허용할 수 없는 위험',u.name_ko,u.desc_ko||'',[u.harm_ko,u.why_ko,(u.basis||[]).map(b=>b.name).join(' ')].join(' '),()=>{ gsClose(); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); el.scrollIntoView({behavior:'smooth',block:'center'}); } }); }
     const RMD=DATA.recoveryMap; if(RMD) for(const c of RMD.cells){ const ln=RMD.layers.find(l=>l.id===c.layer)?.name, fn=RMD.functions.find(f=>f.id===c.fn)?.name; add('AI 복구 수단',`${ln} · ${fn}`,(c.means||[]).join(' · '),[c.gap_ko,c.kr_basis,(c.standards||[]).join(' ')].join(' '),()=>{ gsClose(); RM.sel=c.layer+':'+c.fn; renderRecovery(); setHash('rm-'+c.layer+'-'+c.fn); $('#rmInfo').scrollIntoView({behavior:'smooth',block:'center'}); }); }
     for(const k of DATA.kpi?.indicators||[]) add('성과 지표',k.name_ko,k.baseline.value_ko+' → '+k.target.value_ko,k.next_ko||'',()=>{ gsClose(); const el=document.getElementById('kpi-'+k.id); setHash('kpi-'+k.id); el?.scrollIntoView({behavior:'smooth',block:'center'}); });
+    for(const o of DATA.resClass?.items||[]) add('복원력으로 본 사고',o.title,`${fmtD(o.date)} · ${rcL('impact',o.i)}${o.ph.length?' · '+o.ph.map(p=>rcL('phase',p)).join('·')+' 실패':''}`,o.basis||'',gsGo('rclass','rcQ',o.title.split(/\s+/).slice(0,3).join(' '),()=>{ Object.assign(RC,{region:'all',imp:'all',ph:'all',sc:'all',src:'all'}); }));
     for(const o of DATA.irrev?.items||[]) add('복구 불가 피해',o.title,`${fmtD(o.date)} · ${o.lost_ko}`,[o.why_ko,o.basis].join(' '),gsGo('rirrev','irQ',o.title.split(/\s+/).slice(0,3).join(' '),()=>{ IR.region='all'; IR.harm='all'; IR.ur='all'; }));
     for(const o of DATA.outages?.items||[]) add('서비스 중단',o.title,`${fmtD(o.date)} · ${o.scope_ko} · ${o.dur_ko||''}`,[o.sector,o.basis].join(' '),gsGo('routage','outQ',o.title.split(/\s+/).slice(0,3).join(' '),()=>{ OUT.region='all'; OUT.sector='all'; OUT.kind='all'; }));
     for(const x of DATA.arxiv?.papers||[]) add('연구 논문',x.title,(x.date||'')+' · '+(x.summary_ko||''),[x.authors,x.resilience_ko,x.id].join(' '),gsGo('rarxiv','axQ',x.title.split(/\s+/).slice(0,4).join(' ')));
@@ -3479,7 +3577,7 @@ function gsRender(){
 
 /* ---------- 주소로 여는 장·절 ----------
    모든 장(section id)과 그 안의 절 제목(h3·h4)에 id를 붙이고 '#' 링크를 단다.
-   형식: #장id--절이름 · 분야 상세 #rsector--분야id[--절이름] · 평가 탭 #rassess--탭 · 국내 조문 #kl-조문id · 본편 사건 #사건id */
+   형식: #장id--절이름 · 분야 상세 #rsector--분야id[--절이름] · 평가 탭 #rassess--탭 · 복원력 분류 목록 #rclass--기능피해-단계[-kr|-intl] · 국내 조문 #kl-조문id · 본편 사건 #사건id */
 const slugKo=t=>String(t).replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,40);
 function anchorize(root){
   for(const sec of (root?[root.closest('section')]:[...document.querySelectorAll('section[id]')]).filter(Boolean)){
@@ -3504,6 +3602,7 @@ function routeHash(){
   const go=el=>{ if(!el) return false; if(el.tagName==='DETAILS') el.open=true; el.closest('details')&&(el.closest('details').open=true); setTimeout(()=>el.scrollIntoView({block:'start'}),30); return true; };
   if(PAGE==='res'){
     let m=id.match(/^rsector--([a-z]+)(?:--.*)?$/); if(m&&DATA.sectors?.sectors.some(x=>x.id===m[1])){ SEC_F.cur=m[1]; renderSectors(); go(document.getElementById(id)||$('#secBody')); return; }
+    m=id.match(/^rclass--([A-EU]|all)-(anticipate|withstand|recover|adapt|none|all)(?:-(kr|intl))?$/); if(m&&DATA.resClass){ Object.assign(RC,{imp:m[1],ph:m[2],region:m[3]||'all',sc:'all',src:'all',shown:80}); renderRcList(); go($('#rcList')); return; }
     m=id.match(/^rirrev--(all|kr|intl|ur-[a-z0-9-]+)$/); if(m&&DATA.irrev){ if(m[1].startsWith('ur-')){ IR.ur=(DATA.threats?.unacceptable||[]).some(u=>u.id===m[1])?m[1]:'all'; IR.region='all'; } else IR.region=m[1]; renderIrrev(); go($('#irList')); return; }
     m=id.match(/^routage--(all|kr|intl)$/); if(m&&DATA.outages){ OUT.region=m[1]; renderOutages(); go($('#outList')); return; }
     m=id.match(/^rassess--(metrics|requirements|methods|techniques)$/); if(m&&typeof AS!=='undefined'){ AS.tab=m[1]; renderAssess(); go($('#rassess')); return; }
