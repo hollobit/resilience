@@ -2122,7 +2122,8 @@ function renderThreats(){
   // 허용할 수 없는 위험
   const U=$('#trUnacc'); U.replaceChildren(); const byId=Object.fromEntries(T.map(t=>[t.id,t]));
   for(const u of D.unacceptable||[]){ const c=h('details',{class:'tr-un',id:'un-'+u.id},U); const sm=h('summary',null,c); h('b',null,sm,u.name_ko); h('span',{class:'note'},sm,' '+(u.sectors||[]).map(x=>TR_SEC[x]||x).join('·'));
-    h('p',null,c,u.desc_ko||''); const ch=h('div',{class:'refs'},c); h('span',{class:'note'},ch,'겹치는 위협: '); (u.chain||[]).filter(id=>byId[id]).forEach(id=>h('button',{type:'button',onclick:()=>{ TR.cat='all'; TR.ring='all'; TR.sector='all'; TR.sel=id; TR.open=id; $('#trSector').value='all'; renderThreats(); $('#trRadar').scrollIntoView({behavior:'smooth',block:'start'}); }},ch,byId[id].name_ko));
+    h('p',null,c,u.desc_ko||''); { const n=(DATA.irrev?.items||[]).filter(o=>o.ur===u.id).length; if(n){ const p=h('p',{class:'note'},c); h('a',{href:'#rirrev--'+u.id},p,`현실이 된 사건 ${n}건 보기 →`); } }
+    const ch=h('div',{class:'refs'},c); h('span',{class:'note'},ch,'겹치는 위협: '); (u.chain||[]).filter(id=>byId[id]).forEach(id=>h('button',{type:'button',onclick:()=>{ TR.cat='all'; TR.ring='all'; TR.sector='all'; TR.sel=id; TR.open=id; $('#trSector').value='all'; renderThreats(); $('#trRadar').scrollIntoView({behavior:'smooth',block:'start'}); }},ch,byId[id].name_ko));
     const kv=h('dl',{class:'kv'},c); const row=(k,v)=>{ if(!v||(Array.isArray(v)&&!v.length)) return; h('dt',null,kv,k); const dd=h('dd',null,kv); if(Array.isArray(v)){ const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); v.forEach(x=>h('li',null,ul,x)); } else dd.append(v); };
     row('피해',u.harm_ko); row('허용할 수 없는 이유',u.why_ko);
     if(u.basis?.length){ h('dt',null,kv,'근거 규범'); const dd=h('dd',null,kv); const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); u.basis.forEach(b=>{ const li=h('li',null,ul); if(/^https?:/.test(b.url||'')) h('a',{href:b.url,target:'_blank',rel:'noopener'},li,b.name); else li.append(b.name); if(b.note_ko) li.append(' — '+b.note_ko); }); }
@@ -2265,6 +2266,55 @@ function renderOutages(){
       const cs=h('td',null,r); cs.append(o.scope_ko); if(o.basis) h('div',{class:'note'},cs,o.basis);
       h('td',null,r,OUT_KIND[o.kind]||o.kind); h('td',{style:'white-space:nowrap'},r,o.dur_ko||'—'); h('td',{style:'white-space:nowrap'},r,OUT_ST[o.status]||o.status); }
     $('#outMore').hidden=F.length<=OUT.shown; }
+  drawList();
+}
+/* 복구할 수 없는 피해 사건 (data/res-irreversible.json, 본편 사고에서 추출. 피해 유형·연결 위험은 사건 요약 기준 분석자 판정) */
+const IR_HARM={life:'인명·건강',identity:'바꿀 수 없는 개인정보',money:'회수 못 한 돈',['data-loss']:'데이터 영구 소실',physical:'물리 피해',secrets:'기밀·핵심 기술',dignity:'성적 딥페이크·존엄',capability:'공격 능력·키 유출',democracy:'선거·여론'};
+const IR_ST={confirmed:'확인',partial:'일부 확인',claimed:'주장·공개'};
+const IR={region:'all',harm:'all',ur:'all',q:'',shown:80};
+function renderIrrev(){
+  const D=DATA.irrev, tb=$('#irTbl'); if(!D||!tb) return; const L=D.items, UR=DATA.threats?.unacceptable||[], urName=Object.fromEntries(UR.map(u=>[u.id,u.name_ko]));
+  const pc=(n,d)=>d?Math.round(n/d*100):0, reg=o=>o.region==='KR'?'kr':'intl';
+  const RG=[['kr','국내',L.filter(o=>reg(o)==='kr')],['intl','해외',L.filter(o=>reg(o)==='intl')]];
+  const hit=UR.filter(u=>L.some(o=>o.ur===u.id));
+  const tl=$('#irTiles'); tl.replaceChildren(); const tile=(v,l,sm)=>{ const t=h('div',{class:'tile'},tl); h('span',null,t,l); h('b',null,t,v); if(sm) h('small',null,t,sm); };
+  tile(`${L.length}건`,'복구할 수 없는 피해를 낸 사고',`본편 사고 ${D.scanned}건 가운데`);
+  tile(`${hit.length} / ${UR.length}`,'사례가 나온 허용할 수 없는 위험',hit.map(u=>u.name_ko).slice(0,3).join(', ')+(hit.length>3?' 등':''));
+  const top=Object.keys(IR_HARM).map(k=>[k,L.filter(o=>o.harm===k).length]).sort((a,b)=>b[1]-a[1])[0]; if(top) tile(`${pc(top[1],L.length)}%`,`가장 많은 피해: ${IR_HARM[top[0]]}`,`${top[1]}건`);
+  tile(`${pc(L.filter(o=>o.status==='confirmed').length,L.length)}%`,'기관·회사가 확인한 피해','나머지는 일부 확인이거나 공격자 공개');
+  tile(`${L.filter(o=>o.ai).length}건`,'AI가 쓰였다고 적힌 사건','요약에 AI 사용·정황이 적힌 것');
+  // 허용할 수 없는 위험별
+  const ub=$('#irUr'); ub.replaceChildren(); $('#irUrNote').textContent='「위협·위험·사고」 장에서 정의한 허용할 수 없는 위험 13개에 실제 사건을 이었습니다. 한 사건은 가장 가까운 위험 하나에만 잇고, 억지로 잇지 않았습니다. 이름을 누르면 아래 목록이 그 위험으로 걸러집니다.';
+  const mx=Math.max(1,...UR.map(u=>L.filter(o=>o.ur===u.id).length));
+  for(const u of UR){ const A=L.filter(o=>o.ur===u.id); const row=h('div',{class:'ob-row',style:'grid-template-columns:minmax(180px,280px) 1fr 70px'},ub);
+    const b=h('button',{type:'button',class:'linkish',style:'text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer'+(A.length?'':';color:var(--ink-3)')},row,u.name_ko); b.addEventListener('click',()=>{ IR.ur=u.id; IR.region='all'; IR.shown=80; setHash('rirrev--'+u.id); renderIrrev(); $('#irList').scrollIntoView({behavior:'smooth',block:'start'}); });
+    const bar=h('div',{class:'ob-bar'},row); for(const [r,,B] of RG){ const n=B.filter(o=>o.ur===u.id).length; if(n) h('span',{style:`width:${n/mx*100}%;background:var(${r==='kr'?'--c-kri':'--c-ini'})`,title:`${r==='kr'?'국내':'해외'} ${n}건`},bar); }
+    h('span',{class:'note'},row,A.length?`${A.length}건`:'사례 없음'); }
+  h('p',{class:'note',style:'margin-top:6px'},ub,'막대 색: 국내 주황, 해외 분홍. 해외는 주요 사건 위주로 모아 건수를 지역끼리 비교하지 않습니다.');
+  // 피해 유형 구성비
+  const cb=$('#irComp'); cb.replaceChildren(); $('#irCompNote').textContent='지역 안에서 주된 피해 유형의 비율입니다. 피해가 두 가지인 사건은 주된 것으로 셉니다.';
+  const HK=Object.keys(IR_HARM).filter(k=>L.some(o=>o.harm===k));
+  for(const k of HK){ const row=h('div',{class:'ob-row',style:'grid-template-columns:150px 1fr 1fr'},cb); h('span',null,row,IR_HARM[k]);
+    for(const [r,nm,A] of RG){ const n=A.filter(o=>o.harm===k).length; const w=h('div',{style:'display:flex;align-items:center;gap:6px'},row); const bb=h('div',{class:'ob-bar',style:'flex:1'},w); h('span',{style:`width:${pc(n,A.length)}%;background:var(${r==='kr'?'--c-kri':'--c-ini'})`},bb); h('span',{class:'note',style:'width:58px'},w,`${nm} ${pc(n,A.length)}%`); } }
+  // 목록
+  seg('#irRegion',[['all','전체'],['kr','국내'],['intl','해외']],()=>IR.region,v=>{IR.region=v; IR.shown=80; setHash('rirrev--'+v); drawList();});
+  const sh=$('#irHarm'); if(!sh.options.length){ [['all','모든 피해 유형'],...HK.map(k=>[k,IR_HARM[k]])].forEach(([v,t])=>h('option',{value:v},sh,t)); sh.addEventListener('change',()=>{ IR.harm=sh.value; IR.shown=80; drawList(); }); }
+  const sr=$('#irRisk'); if(!sr.options.length){ [['all','모든 위험'],['none','연결된 위험 없음'],...hit.map(u=>[u.id,u.name_ko])].forEach(([v,t])=>h('option',{value:v},sr,t)); sr.addEventListener('change',()=>{ IR.ur=sr.value; IR.shown=80; drawList(); }); }
+  const q=$('#irQ'); if(!q.dataset.on){ q.dataset.on=1; q.addEventListener('input',()=>{ IR.q=q.value.trim().toLowerCase(); IR.shown=80; drawList(); }); $('#irMore').addEventListener('click',()=>{ IR.shown+=80; drawList(); }); }
+  sh.value=IR.harm; sr.value=IR.ur;
+  $('#irNote').textContent=`${D.note} 자료 기준일 ${fmtD(D.as_of)}.`;
+  function drawList(){ const F=L.filter(o=>(IR.region==='all'||reg(o)===IR.region)&&(IR.harm==='all'||o.harm===IR.harm||o.harm2===IR.harm)&&(IR.ur==='all'||(IR.ur==='none'?!o.ur:o.ur===IR.ur))&&(!IR.q||[o.title,o.lost_ko,o.why_ko,o.basis,REGION_NAME[o.region],urName[o.ur]||''].join(' ').toLowerCase().includes(IR.q))).sort((p,q)=>q.date.localeCompare(p.date));
+    $('#irCount').textContent=`${F.length}건 / 전체 ${L.length}건`; tb.replaceChildren();
+    const r0=h('tr',null,h('thead',null,tb)); ['날짜','지역','피해 유형','사건','잃은 것과 되돌릴 수 없는 이유','규모','허용할 수 없는 위험','확인'].forEach(c=>h('th',null,r0,c)); const body=h('tbody',null,tb);
+    for(const o of F.slice(0,IR.shown)){ const r=h('tr',{id:'ir-'+o.id},body); h('td',{class:'num',style:'white-space:nowrap'},r,fmtD(o.date));
+      const cr=h('td',{style:'white-space:nowrap'},r); h('span',{class:'dot',style:`background:var(${o.region==='KR'?'--c-kri':'--c-ini'});margin-right:5px`},cr); cr.append(REGION_NAME[o.region]||o.region);
+      h('td',null,r,[IR_HARM[o.harm],o.harm2?IR_HARM[o.harm2]:null].filter(Boolean).join(' · '));
+      const ct=h('td',null,r); const a=h('a',{href:'#',style:'font-weight:500'},ct,o.title); a.addEventListener('click',ev=>{ ev.preventDefault(); openEv(o.id); }); if(o.ai) h('div',{class:'note'},ct,'AI 정황');
+      const cl=h('td',null,r); cl.append(o.lost_ko); if(o.why_ko) h('div',{class:'note'},cl,o.why_ko);
+      h('td',null,r,o.scale_ko||'—');
+      const cu=h('td',null,r); if(o.ur){ const b=h('a',{href:'#un-'+o.ur},cu,urName[o.ur]||o.ur); b.addEventListener('click',ev=>{ ev.preventDefault(); chapRender('rthreat'); showChap('rthreat'); const el=document.getElementById('un-'+o.ur); if(el){ el.open=true; setHash('un-'+o.ur); setTimeout(()=>el.scrollIntoView({block:'center'}),40); } }); } else cu.append('—');
+      h('td',{style:'white-space:nowrap'},r,IR_ST[o.status]||o.status); }
+    $('#irMore').hidden=F.length<=IR.shown; }
   drawList();
 }
 function renderTFPlan(){
@@ -2767,7 +2817,7 @@ function renderResAll(){
    CHAP_R: 장 id → 그 장을 채우는 그리기 함수(한 함수가 여러 장을 채우기도 한다).
    CHAP_W: 폭을 재는 함수. 숨은 장에서 그려졌으면 그 장이 처음 보일 때 다시 그린다.
    숨은 장 안의 요소로 scrollIntoView하면 그 장을 먼저 연다(검색·장 사이 이동이 그대로 동작). */
-const CHAP_R={resov:['renderResOverview'],concepts:['renderGlossary','renderOntology'],rthreat:['renderThreats'],rkr:['renderResOverview','renderResilience'],rkrlaw:['renderKL','renderKMap'],rintl:['renderResOverview','renderResilience','renderMra'],routage:['renderOutages'],rtech:['renderResilience','renderReqs','renderStd','renderStdMaps','renderTC'],rlaw:['renderResOverview','renderSchedule','renderResilience','renderReqs','renderLaw','renderRegReqs'],rsector:['renderSectors'],rarxiv:['renderArxiv'],rresp:['renderResilience','renderResCost'],rrecov:['renderRecovery'],rassess:['renderAssess','renderThreats'],tf:['renderTFPlan'],resmethod:[]};
+const CHAP_R={resov:['renderResOverview'],concepts:['renderGlossary','renderOntology'],rthreat:['renderThreats'],rkr:['renderResOverview','renderResilience'],rkrlaw:['renderKL','renderKMap'],rintl:['renderResOverview','renderResilience','renderMra'],routage:['renderOutages'],rirrev:['renderIrrev'],rtech:['renderResilience','renderReqs','renderStd','renderStdMaps','renderTC'],rlaw:['renderResOverview','renderSchedule','renderResilience','renderReqs','renderLaw','renderRegReqs'],rsector:['renderSectors'],rarxiv:['renderArxiv'],rresp:['renderResilience','renderResCost'],rrecov:['renderRecovery'],rassess:['renderAssess','renderThreats'],tf:['renderTFPlan'],resmethod:[]};
 const CHAP_W=new Set(['renderResilience','renderOutages']);
 const CV={cur:null,done:new Set(),vis:new Set(),ran:new Set(),on:false};
 const cvSecs=()=>[...document.querySelectorAll('.cv-main > section[id]')];
@@ -3149,6 +3199,7 @@ function gsBuild(){
       for(const u of TH.unacceptable||[]) add('허용할 수 없는 위험',u.name_ko,u.desc_ko||'',[u.harm_ko,u.why_ko,(u.basis||[]).map(b=>b.name).join(' ')].join(' '),()=>{ gsClose(); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); el.scrollIntoView({behavior:'smooth',block:'center'}); } }); }
     const RMD=DATA.recoveryMap; if(RMD) for(const c of RMD.cells){ const ln=RMD.layers.find(l=>l.id===c.layer)?.name, fn=RMD.functions.find(f=>f.id===c.fn)?.name; add('AI 복구 수단',`${ln} · ${fn}`,(c.means||[]).join(' · '),[c.gap_ko,c.kr_basis,(c.standards||[]).join(' ')].join(' '),()=>{ gsClose(); RM.sel=c.layer+':'+c.fn; renderRecovery(); setHash('rm-'+c.layer+'-'+c.fn); $('#rmInfo').scrollIntoView({behavior:'smooth',block:'center'}); }); }
     for(const k of DATA.kpi?.indicators||[]) add('성과 지표',k.name_ko,k.baseline.value_ko+' → '+k.target.value_ko,k.next_ko||'',()=>{ gsClose(); const el=document.getElementById('kpi-'+k.id); setHash('kpi-'+k.id); el?.scrollIntoView({behavior:'smooth',block:'center'}); });
+    for(const o of DATA.irrev?.items||[]) add('복구 불가 피해',o.title,`${fmtD(o.date)} · ${o.lost_ko}`,[o.why_ko,o.basis].join(' '),gsGo('rirrev','irQ',o.title.split(/\s+/).slice(0,3).join(' '),()=>{ IR.region='all'; IR.harm='all'; IR.ur='all'; }));
     for(const o of DATA.outages?.items||[]) add('서비스 중단',o.title,`${fmtD(o.date)} · ${o.scope_ko} · ${o.dur_ko||''}`,[o.sector,o.basis].join(' '),gsGo('routage','outQ',o.title.split(/\s+/).slice(0,3).join(' '),()=>{ OUT.region='all'; OUT.sector='all'; OUT.kind='all'; }));
     for(const x of DATA.arxiv?.papers||[]) add('연구 논문',x.title,(x.date||'')+' · '+(x.summary_ko||''),[x.authors,x.resilience_ko,x.id].join(' '),gsGo('rarxiv','axQ',x.title.split(/\s+/).slice(0,4).join(' ')));
     const AS2=DATA.assess; if(AS2) for(const [k,nm] of [['metrics','지표'],['requirements','필수 요구사항'],['methods','평가 방법'],['techniques','평가 기술']]) for(const x of AS2[k]||[]) add('복원력 평가',`${nm}: ${x.name_ko||x.title_ko||x.id}`,x.definition_ko||x.desc_ko||x.summary_ko||'',JSON.stringify(x),gsGo('rassess','asQ',x.name_ko||x.title_ko||'',()=>{ AS.tab=k; renderAssess(); }));
@@ -3212,6 +3263,7 @@ function routeHash(){
   const go=el=>{ if(!el) return false; if(el.tagName==='DETAILS') el.open=true; el.closest('details')&&(el.closest('details').open=true); setTimeout(()=>el.scrollIntoView({block:'start'}),30); return true; };
   if(PAGE==='res'){
     let m=id.match(/^rsector--([a-z]+)(?:--.*)?$/); if(m&&DATA.sectors?.sectors.some(x=>x.id===m[1])){ SEC_F.cur=m[1]; renderSectors(); go(document.getElementById(id)||$('#secBody')); return; }
+    m=id.match(/^rirrev--(all|kr|intl|ur-[a-z0-9-]+)$/); if(m&&DATA.irrev){ if(m[1].startsWith('ur-')){ IR.ur=m[1]; IR.region='all'; } else IR.region=m[1]; renderIrrev(); go($('#irList')); return; }
     m=id.match(/^routage--(all|kr|intl)$/); if(m&&DATA.outages){ OUT.region=m[1]; renderOutages(); go($('#outList')); return; }
     m=id.match(/^rassess--(metrics|requirements|methods|techniques)$/); if(m&&typeof AS!=='undefined'){ AS.tab=m[1]; renderAssess(); go($('#rassess')); return; }
     m=id.match(/^tr-(.+)$/); if(m&&DATA.threats?.threats.some(t=>t.id===m[1])){ TR.sel=m[1]; TR.open=m[1]; renderThreats(); go(document.getElementById(id)); return; }
