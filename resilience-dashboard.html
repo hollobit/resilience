@@ -863,7 +863,9 @@ function drawShape(g, kind, r, color, filled){
 }
 
 /* ---------- 상태와 필터 ---------- */
-const PERIODS={all:['2022-10-01','2026-11-30','전체'], y2023:['2023-01-01','2023-12-31','2023'], y2024:['2024-01-01','2024-12-31','2024'], y2025:['2025-01-01','2025-12-31','2025'], y2026:['2026-01-01','2026-11-30','2026']};
+// 끝 날짜는 자료 기준일(NOW)이 속한 달의 말일. 고정 날짜를 두면 갱신 때 새 사건이 연표·목록에서 빠진다
+const NOW_END=(()=>{const [y,m]=NOW.split('-').map(Number); const d=new Date(Date.UTC(y,m,0)); return d.toISOString().slice(0,10);})();
+const PERIODS={all:['2022-10-01',NOW_END,'전체'], y2023:['2023-01-01','2023-12-31','2023'], y2024:['2024-01-01','2024-12-31','2024'], y2025:['2025-01-01','2025-12-31','2025'], y2026:['2026-01-01',NOW_END,'2026']};
 const S={period:'all', view:'both', ai:false, q:'', zoom:1, sel:null, tab:'tl', shown:60, links:true, surge:true, surgeSel:null};
 function inFilter(e){
   const [a,b]=PERIODS[S.period];
