@@ -2335,28 +2335,28 @@ function renderKPIs(){
 /* ---------- 복원력 TF · 최근 동향 ---------- */
 
 
-/* ---------- 「위협·위험·사고」 상상 밖 AI 사고 시나리오 (data/beyond-scenarios.json, 분석자 정리) ----------
-   장면 × 위험관리 도구 표(misses: 2 잡지 못함, 1 늦거나 작게 잡음)와 고른 장면의 전개·신호·대응.
+/* ---------- 「위협·위험·사고」 AI 사이버 능력이 부를 수 있는 치명적 피해 시나리오 (data/beyond-scenarios.json, 분석자 정리) ----------
+   장면 × 피해 성격 표(harm: 2 직접 해당, 1 번질 수 있음)와 고른 장면의 전개·AI가 바꾸는 것·신호·막아야 할 선.
    동적 내용에는 h3·h4를 쓰지 않는다(anchorize가 '#' 링크를 붙임). 주소: #bs-s1 */
 const BS={sel:'s1'};
 const bsEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function renderBeyondScen(){
   const D=DATA.beyondScen, box=$('#bsBox'); if(!D||!box) return; box.hidden=false;
   const S=D.scenarios; if(!S.some(s=>s.id===BS.sel)) BS.sel=S[0].id;
-  $('#bsLead').textContent=D._meta?.lead||'';
-  const dot=v=>v===2?'<span class="bs-dot" title="잡지 못함" aria-label="잡지 못함"></span>':v===1?'<span class="bs-dot half" title="늦거나 작게 잡음" aria-label="늦거나 작게 잡음"></span>':'';
-  $('#bsMx').innerHTML=`<thead><tr><th>장면</th>${D.tools.map(t=>`<th>${bsEsc(t)}</th>`).join('')}</tr></thead><tbody>`+
-    S.map((s,i)=>`<tr class="${s.id===BS.sel?'on':''}"><td><button type="button" data-bs="${s.id}" aria-pressed="${s.id===BS.sel}">${i+1}. ${bsEsc(s.title)}</button></td>${s.misses.map(v=>`<td>${dot(v)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  $('#bsLead').textContent=D._meta?.lead||''; const UR=Object.fromEntries((DATA.threats?.unacceptable||[]).map(u=>[u.id,u.name_ko]));
+  const dot=v=>v===2?'<span class="bs-dot" title="직접 해당" aria-label="직접 해당"></span>':v===1?'<span class="bs-dot half" title="번질 수 있음" aria-label="번질 수 있음"></span>':'';
+  $('#bsMx').innerHTML=`<thead><tr><th>장면</th>${D.dims.map(t=>`<th>${bsEsc(t)}</th>`).join('')}</tr></thead><tbody>`+
+    S.map((s,i)=>`<tr class="${s.id===BS.sel?'on':''}"><td><button type="button" data-bs="${s.id}" aria-pressed="${s.id===BS.sel}">${i+1}. ${bsEsc(s.title)}</button></td>${s.harm.map(v=>`<td>${dot(v)}</td>`).join('')}</tr>`).join('')+'</tbody>';
   $('#bsMx').querySelectorAll('button[data-bs]').forEach(b=>b.addEventListener('click',()=>{ BS.sel=b.dataset.bs; setHash('bs-'+BS.sel); renderBeyondScen(); }));
   const i=S.findIndex(s=>s.id===BS.sel), s=S[i];
   const strong=t=>bsEsc(t).replace(/&lt;strong&gt;(.*?)&lt;\/strong&gt;/g,'<strong>$1</strong>');
   const sig=x=>`<li><b>${bsEsc(x.date)}</b> ${x.url?`<a href="${bsEsc(x.url)}" target="_blank" rel="noopener">${bsEsc(x.text)}</a>`:x.ev?`<a href="#" data-ev="${bsEsc(x.ev)}">${bsEsc(x.text)}</a> (본편 사건)`:bsEsc(x.text)}</li>`;
-  $('#bsDet').innerHTML=`<div class="bs-t">${i+1}. ${bsEsc(s.title)}</div><p class="note">${bsEsc(s.sub)}</p>
+  $('#bsDet').innerHTML=`<div class="bs-t">${i+1}. ${bsEsc(s.title)}</div><p class="note">${bsEsc(s.sub)}${s.ur&&UR[s.ur]?` · 허용할 수 없는 위험: <a href="#rirrev--${bsEsc(s.ur)}">${bsEsc(UR[s.ur])}</a>`:''}</p>
     <div class="bs-k">가상 전개</div><div class="bs-tl">${s.timeline.map(t=>`<div class="${t.break?'x':''}"><b>${bsEsc(t.when)}</b><span>${bsEsc(t.text)}</span></div>`).join('')}</div>
-    <p class="bs-odd"><strong>상식을 벗어나는 지점</strong> ${bsEsc(s.odd)}</p>
+    <p class="bs-odd"><strong>AI 사이버 능력이 바꾸는 것</strong> ${bsEsc(s.ai)}</p>
     <div class="bs-cols"><div><div class="bs-k">기존 체계가 비켜 가는 이유</div><ul>${s.bypass.map(b=>`<li>${strong(b)}</li>`).join('')}</ul></div>
-    <div><div class="bs-k">이미 보인 신호</div><ul>${s.signals.map(sig).join('')}</ul></div></div>
-    <div class="bs-k">복원력으로 바꿀 것</div><p>${bsEsc(s.fix)}</p>`;
+    <div><div class="bs-k">이미 일어난 일</div><ul>${s.signals.map(sig).join('')}</ul></div></div>
+    <div class="bs-k">막아야 할 선과 대비</div><p>${bsEsc(s.fix)}</p>`;
   $('#bsDet').querySelectorAll('a[data-ev]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); openEv(a.dataset.ev); }));
   $('#bsFix').innerHTML=`<thead><tr><th>기존 위험관리</th><th>무엇이 빗나가나</th><th>바꿀 것</th></tr></thead><tbody>${D.fix.map(r=>`<tr><td style="white-space:normal">${bsEsc(r.practice)}</td><td>${bsEsc(r.miss)}</td><td>${bsEsc(r.change)}</td></tr>`).join('')}</tbody>`;
 }
@@ -4257,7 +4257,7 @@ function gsBuild(){
       for(const r of [...(x.kr_rules||[]),...(x.intl_rules||[])]) add('분야별 복원력',`${x.name_ko} · ${r.name}${r.article?' '+r.article:''}`,r.req_ko||'',r.j||'',go);
       for(const r of x.incidents||[]) add('분야별 복원력',`${x.name_ko} · 사고: ${r.title_ko}`,(r.date||'')+' '+(r.impact_ko||''),'',go);
       for(const r of x.analysis?.priorities||[]) add('분야별 복원력',`${x.name_ko} · 우선 과제: ${r.title_ko}`,r.what_ko||'',r.why_ko||'',go); }
-    for(const x of DATA.beyondScen?.scenarios||[]) add('AI 사고 시나리오',x.title,x.sub,[x.odd,x.fix,x.bypass.join(' '),x.signals.map(g=>g.text).join(' ')].join(' '),()=>{ gsClose(); chapRender('rthreat'); BS.sel=x.id; renderBeyondScen(); setHash('bs-'+x.id); setTimeout(()=>$('#bsBox')?.scrollIntoView({behavior:'smooth',block:'start'}),60); });
+    for(const x of DATA.beyondScen?.scenarios||[]) add('치명적 피해 시나리오',x.title,x.sub,[x.ai,x.fix,x.bypass.join(' '),x.signals.map(g=>g.text).join(' ')].join(' '),()=>{ gsClose(); chapRender('rthreat'); BS.sel=x.id; renderBeyondScen(); setHash('bs-'+x.id); setTimeout(()=>$('#bsBox')?.scrollIntoView({behavior:'smooth',block:'start'}),60); });
     const TH=DATA.threats; if(TH){ for(const t of TH.threats) add('위협',t.name_ko+(t.name_en?' ('+t.name_en+')':''),t.desc_ko||'',[t.mechanism_ko,(t.frameworks||[]).map(f=>f.name).join(' '),(t.examples||[]).map(e=>e.text_ko).join(' ')].join(' '),()=>{ gsClose(); TR.cat='all'; TR.ring='all'; TR.sector='all'; TR.q=''; TR.sel=t.id; TR.open=t.id; renderThreats(); setHash('tr-'+t.id); setTimeout(()=>document.getElementById('tr-'+t.id)?.scrollIntoView({behavior:'smooth',block:'center'}),60); });
       for(const u of TH.unacceptable||[]) add('허용할 수 없는 위험',u.name_ko,u.desc_ko||'',[u.harm_ko,u.why_ko,(u.basis||[]).map(b=>b.name).join(' ')].join(' '),()=>{ gsClose(); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); el.scrollIntoView({behavior:'smooth',block:'center'}); } }); }
     const RMD=DATA.recoveryMap; if(RMD) for(const c of RMD.cells){ const ln=RMD.layers.find(l=>l.id===c.layer)?.name, fn=RMD.functions.find(f=>f.id===c.fn)?.name; add('AI 복구 수단',`${ln} · ${fn}`,(c.means||[]).join(' · '),[c.gap_ko,c.kr_basis,(c.standards||[]).join(' ')].join(' '),()=>{ gsClose(); RM.sel=c.layer+':'+c.fn; renderRecovery(); setHash('rm-'+c.layer+'-'+c.fn); $('#rmInfo').scrollIntoView({behavior:'smooth',block:'center'}); }); }
