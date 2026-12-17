@@ -169,7 +169,7 @@ tr.row:hover td{background:var(--wash)}
 .bs-mx{min-width:760px}.bs-mx th{white-space:normal}.bs-mx td,.bs-mx th{text-align:center;vertical-align:middle}.bs-mx td:first-child,.bs-mx th:first-child{text-align:left}
 .bs-mx tr.on td{background:var(--wash)}.bs-mx button{font:inherit;font-weight:600;background:none;border:0;padding:2px 0;color:var(--ink);cursor:pointer;text-align:left}.bs-mx button:hover{text-decoration:underline}
 .bs-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--crit)}.bs-dot.half{background:none;border:2px solid var(--crit)}
-.bs-det{border-top:2px solid var(--ink);margin-top:14px;padding-top:12px}.bs-det .bs-t{font-weight:700;font-size:16px}.bs-det .bs-k{font-weight:600;margin:14px 0 4px}
+.bs-det{border-top:2px solid var(--ink);margin-top:14px;padding-top:12px}.bs-det .bs-t{font-weight:700;font-size:16px}.bs-det .bs-yr{font-size:12.5px;color:var(--ink-2);margin:2px 0 4px}.bs-det .bs-k{font-weight:600;margin:14px 0 4px}
 .bs-tl{border-left:2px solid var(--rule);margin:6px 0}.bs-tl div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:4px 0 4px 12px;position:relative}
 .bs-tl div::before{content:"";position:absolute;left:-5px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--ink)}.bs-tl div.x::before{background:var(--crit)}.bs-tl div.x span{color:var(--crit);font-weight:600}.bs-tl b{font-weight:600;color:var(--ink-2)}
 .bs-odd{background:var(--wash);padding:10px 12px;border-radius:6px;margin:10px 0}.bs-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 24px}.bs-cols ul{margin:0;padding-left:18px}.bs-cols li{margin:3px 0}
@@ -2351,11 +2351,15 @@ function renderBeyondScen(){
   const i=S.findIndex(s=>s.id===BS.sel), s=S[i];
   const strong=t=>bsEsc(t).replace(/&lt;strong&gt;(.*?)&lt;\/strong&gt;/g,'<strong>$1</strong>');
   const sig=x=>`<li><b>${bsEsc(x.date)}</b> ${x.url?`<a href="${bsEsc(x.url)}" target="_blank" rel="noopener">${bsEsc(x.text)}</a>`:x.ev?`<a href="#" data-ev="${bsEsc(x.ev)}">${bsEsc(x.text)}</a> (본편 사건)`:bsEsc(x.text)}</li>`;
-  $('#bsDet').innerHTML=`<div class="bs-t">${i+1}. ${bsEsc(s.title)}</div><p class="note">${bsEsc(s.sub)}${s.ur&&UR[s.ur]?` · 허용할 수 없는 위험: <a href="#rirrev--${bsEsc(s.ur)}">${bsEsc(UR[s.ur])}</a>`:''}</p>
+  const AS=Object.fromEntries((D.assumptions||[]).map(x=>[x.id,x]));
+  const evA=ids=>(ids||[]).map(id=>`<a href="#" data-ev="${bsEsc(id)}">근거</a>`).join(' · ');
+  $('#bsAsm').innerHTML=`<thead><tr><th>가정</th><th>2026년에 측정된 것</th><th>2028~2029년 가정</th></tr></thead><tbody>${(D.assumptions||[]).map(x=>`<tr><td style="white-space:normal;min-width:120px">${bsEsc(x.label)}</td><td>${bsEsc(x.now)} <span class="note">${evA(x.ev)}</span></td><td>${bsEsc(x.then)}</td></tr>`).join('')}</tbody>`;
+  $('#bsAsm').querySelectorAll('a[data-ev]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); openEv(a.dataset.ev); }));
+  $('#bsDet').innerHTML=`<div class="bs-t">${i+1}. ${bsEsc(s.title)}</div><div class="bs-yr">${bsEsc(s.year||'')}${(s.assume||[]).length?' · 가정한 AI 능력: '+s.assume.map(k=>bsEsc(AS[k]?.label||k)).join(', '):''}</div><p class="note">${bsEsc(s.sub)}${s.ur&&UR[s.ur]?` · 허용할 수 없는 위험: <a href="#rirrev--${bsEsc(s.ur)}">${bsEsc(UR[s.ur])}</a>`:''}</p>
     <div class="bs-k">가상 전개</div><div class="bs-tl">${s.timeline.map(t=>`<div class="${t.break?'x':''}"><b>${bsEsc(t.when)}</b><span>${bsEsc(t.text)}</span></div>`).join('')}</div>
-    <p class="bs-odd"><strong>AI 사이버 능력이 바꾸는 것</strong> ${bsEsc(s.ai)}</p>
+    <p class="bs-odd"><strong>그때의 AI가 바꾸는 것</strong> ${bsEsc(s.ai)}</p>
     <div class="bs-cols"><div><div class="bs-k">기존 체계가 비켜 가는 이유</div><ul>${s.bypass.map(b=>`<li>${strong(b)}</li>`).join('')}</ul></div>
-    <div><div class="bs-k">이미 일어난 일</div><ul>${s.signals.map(sig).join('')}</ul></div></div>
+    <div><div class="bs-k">이미 일어난 일(2026년까지)</div><ul>${s.signals.map(sig).join('')}</ul></div></div>
     <div class="bs-k">막아야 할 선과 대비</div><p>${bsEsc(s.fix)}</p>`;
   $('#bsDet').querySelectorAll('a[data-ev]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); openEv(a.dataset.ev); }));
   $('#bsFix').innerHTML=`<thead><tr><th>기존 위험관리</th><th>무엇이 빗나가나</th><th>바꿀 것</th></tr></thead><tbody>${D.fix.map(r=>`<tr><td style="white-space:normal">${bsEsc(r.practice)}</td><td>${bsEsc(r.miss)}</td><td>${bsEsc(r.change)}</td></tr>`).join('')}</tbody>`;
