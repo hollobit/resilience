@@ -1109,6 +1109,31 @@ document.addEventListener('pointerdown',ev=>{ if(!tip.hidden&&!tipInside(ev.targ
 // 스크롤·창 벗어남·탭 전환·주소 이동·키보드 Esc
 for(const [o,e] of [[window,'scroll'],[window,'wheel'],[window,'blur'],[window,'hashchange'],[document,'visibilitychange'],[document.documentElement,'pointerleave']]) o.addEventListener(e,()=>{ if(!tip.hidden) hideTip(); },{capture:true,passive:true});
 document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&!tip.hidden) hideTip(); });
+// 브라우저 기본 title 말풍선(HTML title 속성, SVG <title>)은 페이지가 닫을 수 없어, 요소가 다시 그려지거나
+// 아티팩트 창(iframe) 안에서는 마우스를 옮겨도 남는 일이 있다. 마우스를 올리는 순간 title을 data-tt로 옮겨
+// 기본 말풍선을 끄고, 같은 #tip(위 감시기가 닫음)으로 보여 준다. 차트가 직접 띄운 툴팁이 있으면 그쪽이 우선한다.
+let ttTimer=0, ttOwner=null;
+function ttFind(el){
+  for(let n=el;n&&n!==document.documentElement;n=n.parentNode){
+    if(!(n instanceof Element)) continue;
+    if(n.hasAttribute('data-tt')) return n;
+    const a=n.getAttribute('title');
+    if(a&&n.tagName!=='title'&&n.tagName!=='TITLE'){ n.setAttribute('data-tt',a); n.removeAttribute('title'); if(!n.hasAttribute('aria-label')&&!n.textContent.trim()) n.setAttribute('aria-label',a); return n; }
+    if(n instanceof SVGElement){ const c=[...n.children].find(k=>k.tagName==='title'); if(c){ const s=c.textContent; n.setAttribute('data-tt',s); if(!n.hasAttribute('aria-label')) n.setAttribute('aria-label',s); c.remove(); return n; } }
+  }
+  return null;
+}
+document.addEventListener('pointerover',ev=>{
+  const el=ttFind(ev.target); clearTimeout(ttTimer);
+  if(!el||el===ttOwner&&!tip.hidden) return;
+  if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner&&tipInside(ev.target)) return; // 차트 툴팁이 떠 있음
+  const x=ev.clientX, y=ev.clientY, pt=ev.pointerType;
+  ttTimer=setTimeout(()=>{ if(!el.isConnected) return; const s=el.getAttribute('data-tt')||''; if(!s.trim()) return;
+    if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner) return;
+    showTip({currentTarget:el,clientX:x,clientY:y,pointerType:pt},s.split('\n').map((l,i)=>[i===0&&s.includes('\n')?'b':'',l])); ttOwner=el; },250);
+},{passive:true});
+document.addEventListener('pointerout',ev=>{ if(!ttFind(ev.relatedTarget)||ttFind(ev.relatedTarget)!==ttFind(ev.target)){ clearTimeout(ttTimer); if(ttOwner&&tipOwner===ttOwner&&!tipInside(ev.relatedTarget)){ hideTip(); ttOwner=null; } } },{passive:true});
+document.addEventListener('pointermove',ev=>{ if(ttOwner&&tipOwner===ttOwner&&!tip.hidden) moveTip(ev); },{passive:true});
 function evTipLines(e){ const L=[['d',fmtD(e.date)+' · '+(LANE_OF[e.track]?.name||'')+' · '+(REGION_NAME[e.region]||e.region)],['b',e.title]]; if(e.scale) L.push(['',e.scale]); return L; }
 
 /* ---------- 모양 ---------- */
