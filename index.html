@@ -928,7 +928,33 @@ document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&!tip.hidden) hid
 // 브라우저 기본 title 말풍선(HTML title 속성, SVG <title>)은 페이지가 닫을 수 없어, 요소가 다시 그려지거나
 // 아티팩트 창(iframe) 안에서는 마우스를 옮겨도 남는 일이 있다. 마우스를 올리는 순간 title을 data-tt로 옮겨
 // 기본 말풍선을 끄고, 같은 #tip(위 감시기가 닫음)으로 보여 준다. 차트가 직접 띄운 툴팁이 있으면 그쪽이 우선한다.
-let ttTimer=0, ttOwner=null;
+// 표 칸처럼 요소 상자가 글자보다 훨씬 크면(같은 줄의 긴 칸에 맞춰 늘어남) 빈 곳에서도 툴팁이 남아 옆 글을 가린다.
+// 그래서 실제 글자 줄 상자(Range.getClientRects) 위에 있을 때만 띄우고, 마우스를 따라가지 않고 글자 아래에 고정한다.
+// 글자가 없는 요소(아이콘·SVG 도형)는 요소 상자를 쓴다. 차트가 showTip으로 직접 띄우는 툴팁은 지금처럼 따라간다.
+let ttTimer=0, ttOwner=null, ttCand=null;
+// 글자 기준은 표 칸·블록 같은 담는 요소가 글자보다 세로 40px·가로 160px 넘게 클 때만. 단추·링크·입력·인라인 요소는 여백 포함 상자 전체가 대상
+function ttRects(el){
+  const b=el.getBoundingClientRect();
+  const ds=getComputedStyle(el).display;
+  if(!(el instanceof SVGElement)&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/.test(el.tagName)&&!ds.startsWith('inline')&&el.textContent.trim()){ const r=document.createRange(); r.selectNodeContents(el); const rs=[...r.getClientRects()].filter(q=>q.width>0&&q.height>0), tb=r.getBoundingClientRect();
+    if(rs.length&&(b.height-tb.height>40||b.width-tb.width>160)) return {rs,box:tb}; }
+  return {rs:[b],box:b};
+}
+const ttHit=(el,x,y,pad=4)=>ttRects(el).rs.some(q=>x>=q.left-pad&&x<=q.right+pad&&y>=q.top-pad&&y<=q.bottom+pad);
+function ttPlace(el){ const {box}=ttRects(el), w=tip.offsetWidth, hh=tip.offsetHeight, g=6;
+  let x=Math.min(box.left, innerWidth-w-8), y=box.bottom+g; if(y+hh>innerHeight-8) y=box.top-hh-g;
+  tip.style.left=Math.max(8,x)+'px'; tip.style.top=Math.max(8,y)+'px'; }
+function ttEval(ev){
+  const el=ttCand; if(!el||!el.isConnected){ ttCand=null; clearTimeout(ttTimer); ttTimer=0; return; }
+  const showing=ttOwner===el&&tipOwner===el&&!tip.hidden;
+  if(!ttHit(el,ev.clientX,ev.clientY)){ clearTimeout(ttTimer); ttTimer=0; if(showing){ hideTip(); ttOwner=null; } return; }
+  if(showing||ttTimer) return;
+  if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner) return; // 차트 툴팁이 떠 있음
+  const x=ev.clientX, y=ev.clientY, pt=ev.pointerType;
+  ttTimer=setTimeout(()=>{ ttTimer=0; if(!el.isConnected||ttCand!==el) return; const s=el.getAttribute('data-tt')||''; if(!s.trim()) return;
+    if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner) return;
+    showTip({currentTarget:el,clientX:x,clientY:y,pointerType:pt},s.split('\n').map((l,i)=>[i===0&&s.includes('\n')?'b':'',l])); ttOwner=el; ttPlace(el); },250);
+}
 function ttFind(el){
   for(let n=el;n&&n!==document.documentElement;n=n.parentNode){
     if(!(n instanceof Element)) continue;
@@ -939,17 +965,9 @@ function ttFind(el){
   }
   return null;
 }
-document.addEventListener('pointerover',ev=>{
-  const el=ttFind(ev.target); clearTimeout(ttTimer);
-  if(!el||el===ttOwner&&!tip.hidden) return;
-  if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner&&tipInside(ev.target)) return; // 차트 툴팁이 떠 있음
-  const x=ev.clientX, y=ev.clientY, pt=ev.pointerType;
-  ttTimer=setTimeout(()=>{ if(!el.isConnected) return; const s=el.getAttribute('data-tt')||''; if(!s.trim()) return;
-    if(!tip.hidden&&tipOwner&&tipOwner!==ttOwner) return;
-    showTip({currentTarget:el,clientX:x,clientY:y,pointerType:pt},s.split('\n').map((l,i)=>[i===0&&s.includes('\n')?'b':'',l])); ttOwner=el; },250);
-},{passive:true});
-document.addEventListener('pointerout',ev=>{ if(!ttFind(ev.relatedTarget)||ttFind(ev.relatedTarget)!==ttFind(ev.target)){ clearTimeout(ttTimer); if(ttOwner&&tipOwner===ttOwner&&!tipInside(ev.relatedTarget)){ hideTip(); ttOwner=null; } } },{passive:true});
-document.addEventListener('pointermove',ev=>{ if(ttOwner&&tipOwner===ttOwner&&!tip.hidden) moveTip(ev); },{passive:true});
+document.addEventListener('pointerover',ev=>{ const el=ttFind(ev.target); if(el!==ttCand){ clearTimeout(ttTimer); ttTimer=0; ttCand=el; } ttEval(ev); },{passive:true});
+document.addEventListener('pointerout',ev=>{ const to=ttFind(ev.relatedTarget); if(to!==ttCand){ clearTimeout(ttTimer); ttTimer=0; if(ttOwner&&tipOwner===ttOwner&&!tipInside(ev.relatedTarget)){ hideTip(); ttOwner=null; } ttCand=to; } },{passive:true});
+document.addEventListener('pointermove',ev=>{ if(ttCand) ttEval(ev); },{passive:true});
 function evTipLines(e){ const L=[['d',fmtD(e.date)+' · '+(LANE_OF[e.track]?.name||'')+' · '+(REGION_NAME[e.region]||e.region)],['b',e.title]]; if(e.scale) L.push(['',e.scale]); return L; }
 
 /* ---------- 모양 ---------- */
