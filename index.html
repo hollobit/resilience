@@ -912,9 +912,19 @@ const isPolicy = e => e.track==='kr-policy'||e.track==='intl-policy';
 
 /* ---------- 툴팁 ---------- */
 const tip=$('#tip');
-function showTip(ev, lines){ tip.replaceChildren(); for(const [cls,txt] of lines){ h(cls==='b'?'b':'span',{class:cls==='b'?null:cls},tip,txt); } tip.hidden=false; moveTip(ev); }
+// tipOwner: 툴팁을 띄운 요소. 차트를 다시 그려 요소가 사라지거나 스크롤로 마우스 밑에서 빠져나가면
+// pointerleave가 오지 않아 툴팁이 남는다. 아래 감시기가 이런 경우를 한곳에서 정리한다.
+let tipOwner=null, tipTouchT=0;
+function showTip(ev, lines){ tipOwner=ev?.currentTarget instanceof Element?ev.currentTarget:null; clearTimeout(tipTouchT); if(ev?.pointerType&&ev.pointerType!=='mouse') tipTouchT=setTimeout(hideTip,2500); tip.replaceChildren(); for(const [cls,txt] of lines){ h(cls==='b'?'b':'span',{class:cls==='b'?null:cls},tip,txt); } tip.hidden=false; moveTip(ev); }
 function moveTip(ev){ const pad=14, w=tip.offsetWidth, hh=tip.offsetHeight; let x=ev.clientX+pad, y=ev.clientY+pad; if(x+w>innerWidth-8) x=ev.clientX-w-pad; if(y+hh>innerHeight-8) y=ev.clientY-hh-pad; tip.style.left=Math.max(8,x)+'px'; tip.style.top=Math.max(8,y)+'px'; }
-function hideTip(){ tip.hidden=true; }
+function hideTip(){ tip.hidden=true; tipOwner=null; clearTimeout(tipTouchT); }
+const tipInside=el=>!!tipOwner&&tipOwner.isConnected&&!!el&&(tipOwner===el||tipOwner.contains(el));
+// 마우스가 툴팁 주인 밖에 있거나 주인이 문서에서 빠졌으면 닫는다(capture 단계라 각 차트 처리보다 먼저 본다)
+document.addEventListener('pointermove',ev=>{ if(!tip.hidden&&!tipInside(ev.target)) hideTip(); },{capture:true,passive:true});
+document.addEventListener('pointerdown',ev=>{ if(!tip.hidden&&!tipInside(ev.target)) hideTip(); },{capture:true,passive:true});
+// 스크롤·창 벗어남·탭 전환·주소 이동·키보드 Esc
+for(const [o,e] of [[window,'scroll'],[window,'wheel'],[window,'blur'],[window,'hashchange'],[document,'visibilitychange'],[document.documentElement,'pointerleave']]) o.addEventListener(e,()=>{ if(!tip.hidden) hideTip(); },{capture:true,passive:true});
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&!tip.hidden) hideTip(); });
 function evTipLines(e){ const L=[['d',fmtD(e.date)+' · '+(LANE_OF[e.track]?.name||'')+' · '+(REGION_NAME[e.region]||e.region)],['b',e.title]]; if(e.scale) L.push(['',e.scale]); return L; }
 
 /* ---------- 모양 ---------- */
