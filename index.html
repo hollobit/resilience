@@ -2563,6 +2563,27 @@ function renderPandEscalation(){
    <p>${pdEsc(`읽기: 지금 흐름이 이어진다고 보면 세계가 '심각'(팬데믹 선언 수준)에 이를 확률은 3개월 안 ${pdPct(c3.mid.g)}, 12개월 안 ${pdPct(c12.mid.g)}입니다. 이 값의 대부분은 '다음 대량 악용 파도가 국가 대응 역량을 넘기고 그것이 공식 확인되는가'에서 나오므로, 패치 속도와 대응 인력이 확률을 가장 크게 낮출 수 있는 곳입니다. 한국은 이미 '주의 위쪽'이고 문턱이 낮아 3개월 안 '경계' 확률이 ${pdPct(c3.mid.k)}로 세계보다 높습니다. 국내 노출(ARTEX 서버 344대)과 대형 사고의 원인 공개가 늦은 점이 함께 작용합니다. 범위가 넓은 것은 관측 사건이 몇 건뿐이기 때문이며, 새 파도·공식 발표가 나올 때마다 값을 다시 계산합니다.`)}</p>`;
   pdEscWire(box,cur.rows,cur.X); pdWireEv(box);
 }
+/* AI 사이버 팬데믹: 기존 사이버 경보 체계의 빈틈(alert_gaps). 칸 판정·고칠 방향은 분석자 판단. 색은 먹색 농도만 쓴다 */
+const pdGapDot=(v,S)=>v==null?'<span class="note">—</span>':`<span aria-label="${pdEsc(S[v])}" title="${pdEsc(S[v])}" style="font-size:16px;${v?'':'color:var(--ink-3)'}">${['○','◐','●'][v]}</span>`;
+function pdGapMatrix(G){
+  const C=G.cols, S=G.scale, cnt=c=>{ const vs=G.items.map(i=>i.v[c.id]).filter(v=>v!=null); return `●${vs.filter(v=>v===2).length} ◐${vs.filter(v=>v===1).length} ○${vs.filter(v=>v===0).length}`; };
+  const head=C.map(c=>`<th style="white-space:normal;min-width:92px;font-size:12px${c.id==='tool'?';background:var(--grid)':''}">${c.ref?`<a href="#pd-${pdEsc(c.ref)}">${pdEsc(c.t)}</a>`:pdEsc(c.t)}</th>`).join('');
+  const body=G.groups.map(g=>`<tr><td colspan="${C.length+1}" style="font-weight:700;background:var(--panel)">${pdEsc(g.t)}</td></tr>`+G.items.filter(i=>i.grp===g.id).map(i=>`<tr><td><a href="#pd-gap-${pdEsc(i.id)}">${pdEsc(i.id)} ${pdEsc(i.t)}</a></td>${C.map(c=>`<td style="text-align:center${c.id==='tool'?';background:var(--grid)':''}">${pdGapDot(i.v[c.id],S)}</td>`).join('')}</tr>`).join('')).join('');
+  return `<div class="tbl-wrap"><table class="kcmp" style="min-width:${260+C.length*100}px"><thead><tr><th>AI 사이버 팬데믹 대응에 필요한 것</th>${head}</tr></thead><tbody>${body}<tr><td class="note">합</td>${C.map(c=>`<td class="note" style="text-align:center;white-space:nowrap${c.id==='tool'?';background:var(--grid)':''}">${cnt(c)}</td>`).join('')}</tr></tbody></table></div>
+   <div class="note">● ${pdEsc(S[2])} · ◐ ${pdEsc(S[1])} · ○ ${pdEsc(S[0])} · — 해당 없음. 열 이름을 누르면 그 체계의 단계 설명으로, 줄 이름을 누르면 아래 설명으로 갑니다. 회색 열은 비교를 위한 이 장의 판별 체계입니다.</div>`;
+}
+function renderPandGaps(){
+  const G=DATA.cyberPandemic?.alert_gaps, H=DATA.cyberPandemic?.health||[], box=$('#pdGap'); if(!G||!box) return;
+  const grp=Object.fromEntries(G.groups.map(g=>[g.id,g.t])), bioName=id=>H.find(h=>h.id===id)?.name;
+  const road=Object.entries(G.terms).map(([k,t])=>pdCard(pdEsc(t),`<ol style="margin:0;padding-left:20px">${G.items.filter(i=>i.term===k).map(i=>`<li><a href="#pd-gap-${pdEsc(i.id)}">${pdEsc(i.t)}</a><div class="note">${pdEsc(i.fix)}</div></li>`).join('')}</ol>`)).join('');
+  const card=i=>pdCard(`${pdEsc(i.id)} ${pdEsc(i.t)} <span class="note">· ${pdEsc(grp[i.grp])} · ${pdEsc(G.terms[i.term])}</span>`,
+    `<p><b>지금 체계</b> ${pdEsc(i.now)}</p><p><b>AI 팬데믹에서</b> ${pdEsc(i.why)}</p>${i.ev?.length?`<div class="note">${pdEvLinks(i.ev)}</div>`:''}${i.bio?`<p><b>감염병 체계에서</b> ${pdEsc(i.bio)}${i.bio_ref&&bioName(i.bio_ref)?` <a href="#pd-${pdEsc(i.bio_ref)}">${pdEsc(bioName(i.bio_ref))}</a>`:''}</p>`:''}<p><b>고칠 방향</b> ${pdEsc(i.fix)}</p>${i.krs?`<div class="note">국가사이버안보전략 과제 <a href="#krs-${pdEsc(i.krs)}">${pdEsc(i.krs)}</a></div>`:''}`,'pd-gap-'+i.id);
+  box.innerHTML=`<p class="note">${pdEsc(G.lead)}</p>${pdGapMatrix(G)}<p>${pdEsc(G.kr_note)}</p>
+   <div style="font-weight:600;margin-top:10px">고칠 순서</div>${pdGrid(300,road)}
+   <div style="font-weight:600;margin-top:10px">빈틈별 근거와 고칠 방향</div>${pdGrid(380,G.items.map(card).join(''))}
+   <div><b>읽을 때 유의할 점</b><ul>${G.not.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ul></div><p>${pdEsc(G.reading)}</p>`;
+  pdWireEv(box);
+}
 /* ---------- 「AI 사이버 팬데믹 판별」 연결 분석: 본편 지표 연결(main_links)·유출 정보 재활용(reuse)·공격 표면(surface_pandemic)·한국 대응 체계 구조 문제(kr_structural) ----------
    자료는 data/cyber-pandemic.json(분석자 정리), 한국 월별 지표는 build.mjs pandKr, 공격 표면 점수는 data/attack-surface.json(본편).
    색은 먹색 농도만 쓴다. 동적 내용에는 h3·h4를 쓰지 않는다. */
@@ -2736,11 +2757,11 @@ function renderPandemic(){
   $('#pdNow').innerHTML=`<div class="pd-now" style="border-left:3px solid var(--ink);padding:8px 12px;margin-top:10px"><div><b>현재 판정(${pdEsc(fmtD(C.date))})</b> ${pdEsc(C.verdict)} <span class="note">· ${pdEsc(C.score)}</span></div><p>${pdEsc(C.text)}</p><div class="note">지켜볼 지표: ${C.watch.map(pdEsc).join(' / ')}</div>${C.sources?`<div class="note">근거: ${pdSrc(C.sources)}</div>`:''}</div>`;
   renderPandPotential();
   renderPandAssess();
-  renderPandEscalation(); renderPandApocalypse(); renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
+  renderPandEscalation(); renderPandApocalypse(); renderPandGaps(); renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
   // 감염병 체계
   $('#pdHealth').innerHTML=`<thead><tr><th>체계</th><th>기준·절차</th><th>코로나19 때</th><th>가져온 점</th></tr></thead><tbody>${D.health.map(x=>`<tr id="pd-${x.id}"><td style="min-width:160px"><b>${pdEsc(x.name)}</b><br><span class="note">${pdEsc(x.org)}</span></td><td style="white-space:normal"><ul style="margin:0;padding-left:16px">${x.criteria.map(c=>`<li>${pdEsc(c)}</li>`).join('')}</ul><div class="note">${pdSrc(x.sources)}</div></td><td style="white-space:normal;min-width:180px">${pdEsc(x.covid)}</td><td style="white-space:normal;min-width:180px">${pdEsc(x.take)}</td></tr>`).join('')}</tbody>`;
   // 사이버 등급 체계
-  $('#pdCyber').innerHTML=D.cyber.map(x=>`<div class="pd-cy" style="margin:10px 0 14px"><div><b>${pdEsc(x.name)}</b> <span class="note">${pdEsc(x.org)}</span></div>
+  $('#pdCyber').innerHTML=D.cyber.map(x=>`<div class="pd-cy" id="pd-${x.id}" style="margin:10px 0 14px"><div><b>${pdEsc(x.name)}</b> <span class="note">${pdEsc(x.org)}</span></div>
     <div class="tbl-wrap"><table class="kcmp" style="min-width:600px"><tbody>${x.levels.map(l=>`<tr><td style="min-width:120px"><b>${pdEsc(l[0])}</b></td><td style="white-space:normal">${pdEsc(l[1])}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">${pdEsc(x.now)}</p><p><b>빈 곳</b> ${pdEsc(x.gap)}</p><div class="note">${pdSrc(x.sources)}</div></div>`).join('');
   // 역학 개념 대응
@@ -4950,7 +4971,8 @@ function gsBuild(){
       for(const h of P.health) add('AI 사이버 팬데믹',h.name,h.org,[h.criteria.join(' '),h.covid,h.take].join(' '),go('pd-'+h.id));
       for(const o of P.outbreaks) add('AI 사이버 팬데믹',o.name,o.date,[o.fact,o.why].join(' '),go('pd-case-'+o.id));
       if(P.apocalypse){ add('AI 사이버 팬데믹','사이버 아포칼립스와의 관계','cyber apocalypse',[P.apocalypse.define.text,P.apocalypse.reading].join(' '),go('pdApoc'));
-        for(const b of P.apocalypse.bridges) add('사이버 아포칼립스',b.name,b.now,[b.d,b.sig].join(' '),go('pd-apoc-'+b.id)); } } }
+        for(const b of P.apocalypse.bridges) add('사이버 아포칼립스',b.name,b.now,[b.d,b.sig].join(' '),go('pd-apoc-'+b.id)); }
+      for(const g of P.alert_gaps?.items||[]) add('기존 경보 체계의 빈틈',g.t,g.now,[g.why,g.fix,g.bio||''].join(' '),go('pd-gap-'+g.id)); } }
     const TH=DATA.threats; if(TH){ for(const t of TH.threats) add('위협',t.name_ko+(t.name_en?' ('+t.name_en+')':''),t.desc_ko||'',[t.mechanism_ko,(t.frameworks||[]).map(f=>f.name).join(' '),(t.examples||[]).map(e=>e.text_ko).join(' ')].join(' '),()=>{ gsClose(); TR.cat='all'; TR.ring='all'; TR.sector='all'; TR.q=''; TR.sel=t.id; TR.open=t.id; renderThreats(); setHash('tr-'+t.id); setTimeout(()=>document.getElementById('tr-'+t.id)?.scrollIntoView({behavior:'smooth',block:'center'}),60); });
       for(const u of TH.unacceptable||[]) add('허용할 수 없는 위험',u.name_ko,u.desc_ko||'',[u.harm_ko,u.why_ko,(u.basis||[]).map(b=>b.name).join(' ')].join(' '),()=>{ gsClose(); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); el.scrollIntoView({behavior:'smooth',block:'center'}); } }); }
     const RMD=DATA.recoveryMap; if(RMD) for(const c of RMD.cells){ const ln=RMD.layers.find(l=>l.id===c.layer)?.name, fn=RMD.functions.find(f=>f.id===c.fn)?.name; add('AI 복구 수단',`${ln} · ${fn}`,(c.means||[]).join(' · '),[c.gap_ko,c.kr_basis,(c.standards||[]).join(' ')].join(' '),()=>{ gsClose(); RM.sel=c.layer+':'+c.fn; renderRecovery(); setHash('rm-'+c.layer+'-'+c.fn); $('#rmInfo').scrollIntoView({behavior:'smooth',block:'center'}); }); }
