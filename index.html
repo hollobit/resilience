@@ -2395,6 +2395,87 @@ function renderKPIs(){
 /* ---------- 복원력 TF · 최근 동향 ---------- */
 
 
+/* AI 사이버 팬데믹: 단계 상승 확률(escalation). 분석자 추정. 식은 data/cyber-pandemic.json escalation.method와 같다 */
+const PD_ESC_I={lo:0,mid:1,hi:2};
+function pdEscVals(E,which,over){ const v={}; for(const [k,x] of Object.entries(E.params)) v[k]=x.v[PD_ESC_I[which]]; return {...v,...(over||{})}; }
+/* 흐름 s, 값 v, T개월 → 세계 '심각' 확률 */
+function pdEscLamG(s,v){ return s.r*v.p_over*v.p_conf + v.b_par*s.k + v.l_crypto + v.l_worm; }
+function pdEscG(s,v,T){ return 1-Math.exp(-pdEscLamG(s,v)*T); }
+/* 한국 '경계' 확률: 국내 동시 다발 파도·대형 사고 AI 관여 공개·세계 '심각' 전이 가운데 하나 */
+function pdEscK(s,v,T){
+  const noWave=Math.exp(-s.r*v.p_kr*v.p_krconf*T);
+  const noBig=Math.pow(1-v.p_ai_big*(1-Math.exp(-T/v.tau)),v.n_big);
+  return 1-noWave*noBig*(1-v.c_tr*pdEscG(s,v,T));
+}
+function pdEscMix(E,f,v,T){ return E.scen.reduce((a,s)=>a+s.w*f(s,v,T),0); }
+function pdEscCalc(E,T){
+  const r=w=>({g:pdEscMix(E,pdEscG,pdEscVals(E,w),T),k:pdEscMix(E,pdEscK,pdEscVals(E,w),T)});
+  return {lo:r('lo'),mid:r('mid'),hi:r('hi')};
+}
+const pdPct=x=>Math.round(x*100)+'%';
+
+function pdEscCurve(E){
+  const W=640,H=280,L=48,R=110,Tp=16,B=36, X=m=>L+m/12*(W-L-R), Y=p=>Tp+(1-p)*(H-Tp-B);
+  const ms=[...Array(13).keys()], rows=ms.map(m=>({m,...pdEscCalc(E,m)}));
+  const line=(k,w)=>rows.map((r,i)=>`${i?'L':'M'}${X(r.m).toFixed(1)},${Y(r[w][k]).toFixed(1)}`).join('');
+  const band=k=>rows.map((r,i)=>`${i?'L':'M'}${X(r.m).toFixed(1)},${Y(r.hi[k]).toFixed(1)}`).join('')+[...rows].reverse().map(r=>`L${X(r.m).toFixed(1)},${Y(r.lo[k]).toFixed(1)}`).join('')+'Z';
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="단계 상승 누적 확률(0~12개월)">`;
+  for(const p of [0,.25,.5,.75,1]) s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" style="stroke:var(--grid)"/><text x="${L-6}" y="${Y(p)+4}" text-anchor="end" style="font-size:10px;fill:var(--ink-3)">${p*100}%</text>`;
+  for(const m of [0,1,3,6,12]) s+=`<text x="${X(m)}" y="${H-B+16}" text-anchor="middle" style="font-size:10px;fill:var(--ink-3)">${m}개월</text>`;
+  s+=`<path d="${band('g')}" style="fill:var(--ink);fill-opacity:.10"/><path d="${band('k')}" style="fill:var(--ink);fill-opacity:.06"/>`;
+  s+=`<path d="${line('g','mid')}" style="fill:none;stroke:var(--ink);stroke-width:2"/><path d="${line('k','mid')}" style="fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4"/>`;
+  const e=rows[12].mid; let gy=Y(e.g), ky=Y(e.k); if(Math.abs(gy-ky)<16){ const c=(gy+ky)/2, d=gy>=ky?8:-8; gy=c+d; ky=c-d; }
+  s+=`<text x="${X(12)+8}" y="${gy+4}" style="font-size:12px;fill:var(--ink)">세계 → 심각 ${pdPct(e.g)}</text><text x="${X(12)+8}" y="${ky+4}" style="font-size:12px;fill:var(--ink)">한국 → 경계 ${pdPct(e.k)}</text>`;
+  s+=`<line id="pdEscX" x1="0" x2="0" y1="${Tp}" y2="${H-B}" style="stroke:var(--ink-3);stroke-dasharray:2 3" visibility="hidden"/>`;
+  rows.forEach(r=>{ const x0=X(Math.max(0,r.m-.5)), x1=X(Math.min(12,r.m+.5)); s+=`<rect class="pdEscHit" data-m="${r.m}" x="${x0}" y="${Tp}" width="${x1-x0}" height="${H-Tp-B}" style="fill:transparent"/>`; });
+  s+='</svg>';
+  return {svg:s,rows,X};
+}
+function pdEscWire(box,rows,X){
+  const g=box.querySelector('#pdEscX');
+  box.querySelectorAll('.pdEscHit').forEach(el=>{ const r=rows[+el.dataset.m];
+    const show=ev=>{ g.setAttribute('x1',X(r.m)); g.setAttribute('x2',X(r.m)); g.setAttribute('visibility','visible');
+      showTip(ev,[['b',`${r.m}개월 안`],['',`세계 → 심각 ${pdPct(r.mid.g)} (범위 ${pdPct(r.lo.g)}~${pdPct(r.hi.g)})`],['',`한국 → 경계 ${pdPct(r.mid.k)} (범위 ${pdPct(r.lo.k)}~${pdPct(r.hi.k)})`]]); };
+    el.addEventListener('pointerenter',show); el.addEventListener('pointermove',moveTip);
+    el.addEventListener('pointerleave',()=>{ hideTip(); g.setAttribute('visibility','hidden'); }); });
+}
+/* 3개월 확률의 민감도: 값 하나만 낮게·높게 바꿈 */
+function pdEscTornado(E,f,T,title){
+  const m=pdEscVals(E,'mid'), base=pdEscMix(E,f,m,T);
+  const xs=Object.entries(E.params).map(([k,x])=>({k,t:x.t,lo:pdEscMix(E,f,{...m,[k]:x.v[0]},T),hi:pdEscMix(E,f,{...m,[k]:x.v[2]},T)})).filter(x=>Math.abs(x.hi-x.lo)>.005).sort((a,b)=>Math.abs(b.hi-b.lo)-Math.abs(a.hi-a.lo));
+  const W=460,L=190,R=20,rh=22,H=24+xs.length*rh, mn=Math.max(0,Math.floor((Math.min(base,...xs.map(x=>Math.min(x.lo,x.hi)))-.05)*10)/10), mx=Math.min(1,Math.ceil((Math.max(base,...xs.map(x=>Math.max(x.lo,x.hi)))+.05)*10)/10), X=p=>L+(p-mn)/(mx-mn)*(W-L-R);
+  let s=`<div style="font-weight:600;margin:4px 0">${pdEsc(title)} · 중심 ${pdPct(base)}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="${pdEsc(title)} 민감도">`;
+  for(const p of [mn,(mn+mx)/2,mx]) s+=`<text x="${X(p)}" y="12" text-anchor="middle" style="font-size:10px;fill:var(--ink-3)">${Math.round(p*100)}%</text>`;
+  s+=`<line x1="${X(base)}" x2="${X(base)}" y1="16" y2="${H}" style="stroke:var(--ink-3);stroke-dasharray:3 3"/>`;
+  xs.forEach((x,i)=>{ const y=18+i*rh, a=Math.min(x.lo,x.hi), b=Math.max(x.lo,x.hi);
+    s+=`<g><text x="${L-6}" y="${y+13}" text-anchor="end" style="font-size:11px;fill:var(--ink-2)">${pdEsc(x.t.length>22?x.t.slice(0,21)+'…':x.t)}</text><rect x="${X(a)}" y="${y+3}" width="${Math.max(2,X(b)-X(a))}" height="14" rx="3" style="fill:var(--ink);fill-opacity:.55"/><title>${pdEsc(x.t)}: 낮게 ${pdPct(x.lo)} · 높게 ${pdPct(x.hi)}</title></g>`; });
+  return s+'</svg>';
+}
+function renderPandEscalation(){
+  const E=DATA.cyberPandemic?.escalation, box=$('#pdEsc'); if(!E||!box) return;
+  const cur=pdEscCurve(E), H=E.horizons, cal=H.map(T=>({T,...pdEscCalc(E,T)}));
+  const tile=(v,l,sub)=>`<div style="border:1px solid var(--grid);border-radius:8px;padding:10px 12px"><div style="font-size:24px;font-weight:700">${v}</div><div>${l}</div><div class="note">${sub}</div></div>`;
+  const c3=cal.find(c=>c.T===3), c12=cal.find(c=>c.T===12);
+  const m=pdEscVals(E,'mid'), keep=E.scen.find(s=>s.id==='keep')||E.scen[0];
+  const routes=[['대량 악용 파도 → 대응 역량 초과 공식 확인',keep.r*m.p_over*m.p_conf],['국가 주요망·시스템 마비',m.b_par*keep.k],['에이전트 웜 독립 번식(R5)',m.l_worm],['현행 암호의 실제 악용',m.l_crypto]], lt=routes.reduce((a,x)=>a+x[1],0);
+  box.innerHTML=`<p class="note">${pdEsc(E.lead)}</p>
+   ${pdGrid(220,[tile(pdPct(c3.mid.g),'세계 → 심각, 3개월 안',`범위 ${pdPct(c3.lo.g)}~${pdPct(c3.hi.g)}`),tile(pdPct(c12.mid.g),'세계 → 심각, 12개월 안',`범위 ${pdPct(c12.lo.g)}~${pdPct(c12.hi.g)}`),tile(pdPct(c3.mid.k),'한국 → 경계, 3개월 안',`범위 ${pdPct(c3.lo.k)}~${pdPct(c3.hi.k)}`),tile(pdPct(c12.mid.k),'한국 → 경계, 12개월 안',`범위 ${pdPct(c12.lo.k)}~${pdPct(c12.hi.k)}`)].join(''))}
+   <div style="display:grid;grid-template-columns:minmax(320px,640px) 1fr;gap:12px;align-items:center">${cur.svg}<div class="note">한 번 이상 단계가 오를 누적 확률입니다. 실선은 세계(경계 → 심각), 점선은 한국(주의 → 경계), 옅은 띠는 모든 값을 낮게·높게 둔 범위입니다. 마우스를 올리면 달마다 값이 보입니다. 오른다고 끝까지 머무는 것은 아니며, 하향 조건이 채워지면 다시 내려갈 수 있습니다.</div></div>
+   <div class="tbl-wrap"><table class="kcmp"><thead><tr><th>기간</th>${H.map(T=>`<th>${T}개월 안</th>`).join('')}</tr></thead><tbody>
+    <tr><td><b>세계 → 심각</b></td>${cal.map(c=>`<td><b>${pdPct(c.mid.g)}</b> <span class="note">${pdPct(c.lo.g)}~${pdPct(c.hi.g)}</span></td>`).join('')}</tr>
+    <tr><td><b>한국 → 경계</b></td>${cal.map(c=>`<td><b>${pdPct(c.mid.k)}</b> <span class="note">${pdPct(c.lo.k)}~${pdPct(c.hi.k)}</span></td>`).join('')}</tr></tbody></table></div>
+   <div style="font-weight:600;margin-top:10px">흐름별 확률(중심값)</div>
+   <div class="tbl-wrap"><table class="kcmp"><thead><tr><th>흐름</th><th>가중치</th><th>파도(월)</th><th>세계 3개월</th><th>세계 12개월</th><th>한국 3개월</th><th>한국 12개월</th><th>이런 경우</th></tr></thead><tbody>${E.scen.map(s=>`<tr><td><b>${pdEsc(s.name)}</b></td><td>${s.w}</td><td>${s.r}</td><td>${pdPct(pdEscG(s,m,3))}</td><td>${pdPct(pdEscG(s,m,12))}</td><td>${pdPct(pdEscK(s,m,3))}</td><td>${pdPct(pdEscK(s,m,12))}</td><td style="white-space:normal">${pdEsc(s.why)}</td></tr>`).join('')}</tbody></table></div>
+   <div class="note">${pdEsc(E.scen_basis)} ${pdEvLinks(E.scen_ev)}</div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:10px">
+    <div><div style="font-weight:600;margin:4px 0">세계 '심각' 경로별 몫(지속 흐름, 월 발생률)</div>${routes.map(([t,x])=>`<div style="display:grid;grid-template-columns:200px 1fr 46px;gap:6px;align-items:center;margin:3px 0"><span style="font-size:12px">${pdEsc(t)}</span><span style="height:12px;background:var(--ink);opacity:.55;border-radius:0 4px 4px 0;width:${(x/lt*100).toFixed(1)}%" title="${pdEsc(t)}: 월 ${x.toFixed(3)}"></span><span class="note">${pdPct(x/lt)}</span></div>`).join('')}<div class="note">월 발생률 합 ${lt.toFixed(3)} → 3개월 ${pdPct(1-Math.exp(-lt*3))}. 대부분이 '대량 악용 파도가 국가 대응 역량을 넘기고 그것이 공식 확인되는' 한 경로에서 나옵니다.</div></div>
+    <div>${pdEscTornado(E,pdEscG,3,'세계 → 심각, 3개월')}${pdEscTornado(E,pdEscK,3,'한국 → 경계, 3개월')}<div class="note">값 하나만 낮게·높게 바꿨을 때 3개월 확률이 움직이는 폭입니다. 막대가 긴 값이 판정을 가장 크게 좌우하므로 먼저 확인할 지표입니다. 가로축은 값이 움직이는 구간만 확대했습니다.</div></div></div>
+   <div style="font-weight:600;margin-top:10px">계산에 쓴 값</div>
+   <div class="tbl-wrap"><table class="kcmp" style="min-width:860px"><thead><tr><th>값</th><th>낮게</th><th>중심</th><th>높게</th><th>근거</th></tr></thead><tbody>${Object.values(E.params).map(x=>`<tr><td>${pdEsc(x.t)}</td><td>${x.v[0]}</td><td><b>${x.v[1]}</b></td><td>${x.v[2]}</td><td style="white-space:normal">${pdEsc(x.basis)}${x.ev?`<div class="note">${pdEvLinks(x.ev)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px"><div><b>계산 방법</b><ol>${E.method.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ol></div><div><b>수치를 고치는 신호</b><ul>${E.update.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ul><b>내지 않은 확률</b><ul>${E.not.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ul></div></div>
+   <p>${pdEsc(`읽기: 지금 흐름이 이어진다고 보면 세계가 '심각'(팬데믹 선언 수준)에 이를 확률은 3개월 안 ${pdPct(c3.mid.g)}, 12개월 안 ${pdPct(c12.mid.g)}입니다. 이 값의 대부분은 '다음 대량 악용 파도가 국가 대응 역량을 넘기고 그것이 공식 확인되는가'에서 나오므로, 패치 속도와 대응 인력이 확률을 가장 크게 낮출 수 있는 곳입니다. 한국은 이미 '주의 위쪽'이고 문턱이 낮아 3개월 안 '경계' 확률이 ${pdPct(c3.mid.k)}로 세계보다 높습니다. 국내 노출(ARTEX 서버 344대)과 대형 사고의 원인 공개가 늦은 점이 함께 작용합니다. 범위가 넓은 것은 관측 사건이 몇 건뿐이기 때문이며, 새 파도·공식 발표가 나올 때마다 값을 다시 계산합니다.`)}</p>`;
+  pdEscWire(box,cur.rows,cur.X); pdWireEv(box);
+}
 /* ---------- 「AI 사이버 팬데믹 판별」 연결 분석: 본편 지표 연결(main_links)·유출 정보 재활용(reuse)·공격 표면(surface_pandemic)·한국 대응 체계 구조 문제(kr_structural) ----------
    자료는 data/cyber-pandemic.json(분석자 정리), 한국 월별 지표는 build.mjs pandKr, 공격 표면 점수는 data/attack-surface.json(본편).
    색은 먹색 농도만 쓴다. 동적 내용에는 h3·h4를 쓰지 않는다. */
@@ -2568,7 +2649,7 @@ function renderPandemic(){
   $('#pdNow').innerHTML=`<div class="pd-now" style="border-left:3px solid var(--ink);padding:8px 12px;margin-top:10px"><div><b>현재 판정(${pdEsc(fmtD(C.date))})</b> ${pdEsc(C.verdict)} <span class="note">· ${pdEsc(C.score)}</span></div><p>${pdEsc(C.text)}</p><div class="note">지켜볼 지표: ${C.watch.map(pdEsc).join(' / ')}</div>${C.sources?`<div class="note">근거: ${pdSrc(C.sources)}</div>`:''}</div>`;
   renderPandPotential();
   renderPandAssess();
-  renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
+  renderPandEscalation(); renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
   // 감염병 체계
   $('#pdHealth').innerHTML=`<thead><tr><th>체계</th><th>기준·절차</th><th>코로나19 때</th><th>가져온 점</th></tr></thead><tbody>${D.health.map(x=>`<tr id="pd-${x.id}"><td style="min-width:160px"><b>${pdEsc(x.name)}</b><br><span class="note">${pdEsc(x.org)}</span></td><td style="white-space:normal"><ul style="margin:0;padding-left:16px">${x.criteria.map(c=>`<li>${pdEsc(c)}</li>`).join('')}</ul><div class="note">${pdSrc(x.sources)}</div></td><td style="white-space:normal;min-width:180px">${pdEsc(x.covid)}</td><td style="white-space:normal;min-width:180px">${pdEsc(x.take)}</td></tr>`).join('')}</tbody>`;
   // 사이버 등급 체계
@@ -4337,6 +4418,7 @@ const CHAP_TILES={
     t(`${O.filter(o=>o.p.every(x=>x===true)).length} / ${O.length}`,'팬데믹 기준 넷을 모두 맞춘 과거 사고','분석자 판정, 공통원 노출 포함');
     t(D.current.verdict,'현재 판정('+fmtD(D.current.date)+')',D.current.score);
     if(D.potential){ const av=q=>{ const xs=D.potential.elements.filter(x=>x.q.includes(q)); return (xs.reduce((a,x)=>a+x.score,0)/xs.length).toFixed(1); }; t(`${av('E')} / ${av('I')}`,'잠재력: 발현 / 영향(10점)',`구조적 동인 ${D.potential.elements.length}개, 꼬리 위험 ${(D.potential.tail||[]).length}개 별도`); }
+    if(D.escalation){ const c=pdEscCalc(D.escalation,3); t(`${pdPct(c.mid.g)} / ${pdPct(c.mid.k)}`,'3개월 안 단계 상승 확률: 세계→심각 / 한국→경계',`범위 세계 ${pdPct(c.lo.g)}~${pdPct(c.hi.g)} · 한국 ${pdPct(c.lo.k)}~${pdPct(c.hi.k)}, 분석자 추정`); }
     if(D.worm) t(`${D.worm.reqs.filter(r=>!/아직/.test(r.status)).length} / ${D.worm.reqs.length}`,'에이전트 웜 번식 요건 관찰','R5(원본 없이 번식)는 실험실 밖 미확인');
     if(D.reuse) t(`${D.reuse.paths.length}가지`,'유출 정보 재활용 경로',`연결 사건 ${new Set(D.reuse.paths.flatMap(p=>p.ev)).size}건`);
     t(`${D.modes.length}가지`,'AI가 만든 전파 경로',`이미 일어난 사건 ${new Set(D.modes.flatMap(m=>m.ev)).size}건 연결`); },
