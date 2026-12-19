@@ -2427,6 +2427,24 @@ function pdApFlow(B,names){
   B.forEach((b,i)=>{ s+=`<g class="pdApBr" data-id="${pdEsc(b.id)}" style="cursor:pointer"><rect x="${bx}" y="${yB(i)-16}" width="${bw}" height="32" rx="5" style="fill:var(--ink);fill-opacity:${PD_AP_OP[b.lv]};stroke:var(--ink-2)"/><text x="${bx+10}" y="${yB(i)+5}" style="font-size:13px;fill:${b.lv===2?'var(--panel)':'var(--ink)'}">${pdEsc(b.id)} ${pdEsc(b.name)}</text><text x="${bx+bw-8}" y="${yB(i)+5}" text-anchor="end" style="font-size:11px;fill:${b.lv===2?'var(--panel)':'var(--ink-2)'}">${pdEsc(names[b.lv])}</text><title>${pdEsc(b.d+' — '+b.now)}</title></g>`; });
   return s+'</svg>';
 }
+/* 발견(NVD 공개 CVE)과 악용(CISA KEV 신규 등재)을 2025년 월평균=1로 맞춘 지수. 한 축만 쓴다 */
+function pdApVuln(){
+  const V=(DATA.vulnMonthly?.months||[]).filter(v=>v.m>='2025-01'&&!v.partial); if(V.length<13) return '';
+  const y25=V.filter(v=>v.m.startsWith('2025')), mC=y25.reduce((t,v)=>t+v.cve,0)/y25.length, mK=y25.reduce((t,v)=>t+v.kev,0)/y25.length;
+  const R=V.map(v=>({m:v.m,c:v.cve/mC,k:v.kev/mK,cve:v.cve,kev:v.kev})), mx=Math.ceil(Math.max(...R.map(r=>Math.max(r.c,r.k))));
+  const W=640,H=230,L=40,Rr=130,T=12,Bt=28,X=i=>L+i/(R.length-1)*(W-L-Rr),Y=v=>T+(1-v/mx)*(H-T-Bt);
+  const line=k=>R.map((r,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(r[k]).toFixed(1)}`).join('');
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="취약점 공개와 실제 악용 등재 지수">`;
+  for(let v=0;v<=mx;v++) s+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--grid)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" style="font-size:10px;fill:var(--ink-3)">×${v}</text>`;
+  R.forEach((r,i)=>{ if(r.m.endsWith('-01')||i===R.length-1) s+=`<text x="${X(i)}" y="${H-Bt+16}" text-anchor="middle" style="font-size:10px;fill:var(--ink-3)">${r.m.replace('-','.')}</text>`; });
+  s+=`<path d="${line('c')}" style="fill:none;stroke:var(--ink);stroke-width:2"/><path d="${line('k')}" style="fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4"/>`;
+  const e=R[R.length-1]; let cy=Y(e.c), ky=Y(e.k); if(Math.abs(cy-ky)<16){ const c=(cy+ky)/2, d=cy>=ky?8:-8; cy=c+d; ky=c-d; }
+  s+=`<text x="${X(R.length-1)+8}" y="${cy+4}" style="font-size:12px;fill:var(--ink)">공개 CVE ×${e.c.toFixed(1)}</text><text x="${X(R.length-1)+8}" y="${ky+4}" style="font-size:12px;fill:var(--ink)">KEV 신규 ×${e.k.toFixed(1)}</text>`;
+  R.forEach((r,i)=>{ const x0=X(Math.max(0,i-.5)), x1=X(Math.min(R.length-1,i+.5)); s+=`<rect class="pdApV" data-i="${i}" x="${x0}" y="${T}" width="${x1-x0}" height="${H-T-Bt}" style="fill:transparent"/>`; });
+  const last3=R.slice(-3), r25=y25.reduce((t,v)=>t+v.kev,0)/y25.reduce((t,v)=>t+v.cve,0), r3=last3.reduce((t,v)=>t+v.kev,0)/last3.reduce((t,v)=>t+v.cve,0);
+  pdApVuln.rows=R;
+  return `<div style="display:grid;grid-template-columns:minmax(320px,640px) 1fr;gap:12px;align-items:center;margin:8px 0">${s}</svg><div class="note">발견은 늘고, 실제 악용 등재는 덜 늡니다. 2025년 월평균을 1로 맞춘 지수입니다. 실선은 NVD 공개 CVE, 점선은 CISA KEV 신규 등재입니다. 최근 석 달(${pdEsc(last3[0].m)}~${pdEsc(e.m)}) 공개 CVE는 2025년의 약 ${(last3.reduce((t,v)=>t+v.c,0)/3).toFixed(1)}배, KEV 신규 등재는 약 ${(last3.reduce((t,v)=>t+v.k,0)/3).toFixed(1)}배입니다. 공개 건수 대비 등재 비율은 ${(r25*100).toFixed(2)}%에서 ${(r3*100).toFixed(2)}%로 낮아졌습니다. 론이 말한 월 4천 건 → 1만 6천 건, 사설이 인용한 '악용 약 0.2%'와 같은 흐름입니다. KEV는 미국 기관이 확인한 악용만 담으므로 실제 악용의 하한입니다. 진행 중인 달은 뺐습니다.</div></div>`;
+}
 function renderPandApocalypse(){
   const P=DATA.cyberPandemic, A=P?.apocalypse, box=$('#pdApoc'); if(!A||!box) return;
   const ul=xs=>`<ul>${xs.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ul>`, src=s=>`<a href="${pdEsc(s.url)}" target="_blank" rel="noopener">${pdEsc(s.outlet)} · ${pdEsc(s.title)} (${pdEsc(s.date)})</a>`;
@@ -2438,9 +2456,9 @@ function renderPandApocalypse(){
     <div>${pdApGrid(P)}<div class="note">이 장 '과거 사고 적용'의 전파력·중증도 값(1~4)으로 놓았습니다. 채운 점은 팬데믹 기준 4개를 모두 채운 사고, 빈 점은 아닌 사고입니다. 누르면 그 사고 설명으로 갑니다. 오른쪽 위 칸(전파력 4·중증도 4)에 든 과거 사고는 없습니다.</div></div>
     <div class="tbl-wrap"><table class="kcmp"><thead><tr><th></th><th>AI 사이버 팬데믹</th><th>사이버 아포칼립스</th></tr></thead><tbody>${A.compare.map(r=>`<tr><td><b>${pdEsc(r.k)}</b></td><td style="white-space:normal">${pdEsc(r.pd)}</td><td style="white-space:normal">${pdEsc(r.ap)}</td></tr>`).join('')}</tbody></table></div></div>
    ${pdGrid(280,A.relation.map(r=>pdCard(pdEsc(r.t),`<p>${pdEsc(r.d)}</p>`)).join(''))}
-   <div style="font-weight:600;margin-top:10px">팬데믹에서 아포칼립스로 가는 다리 여섯 개</div>
+   <div style="font-weight:600;margin-top:10px">팬데믹에서 아포칼립스로 가는 다리 ${A.bridges.length}개</div>
    ${pdApFlow(A.bridges,A.lv_names)}
-   <div class="note">상자 농도는 지금 관측 정도입니다(옅음 ${pdEsc(A.lv_names[0])}, 중간 ${pdEsc(A.lv_names[1])}, 진함 ${pdEsc(A.lv_names[2])}). 위 네 개는 팬데믹이 깊어지는 길, 아래 두 개는 팬데믹 없이도 가는 길입니다. 상자를 누르면 근거로 갑니다.</div>
+   <div class="note">상자 농도는 지금 관측 정도입니다(옅음 ${pdEsc(A.lv_names[0])}, 중간 ${pdEsc(A.lv_names[1])}, 진함 ${pdEsc(A.lv_names[2])}). 위 ${A.bridges.filter(b=>b.via==='pd').length}개는 팬데믹이 깊어지는 길, 아래 ${A.bridges.filter(b=>b.via!=='pd').length}개는 팬데믹 없이도 가는 길입니다. 상자를 누르면 근거로 갑니다.</div>
    ${pdGrid(340,A.bridges.map(b=>pdCard(`${pdEsc(b.id)} ${pdEsc(b.name)} <span class="note">· ${pdEsc(b.now)}</span>`,`<p>${pdEsc(b.d)}</p><p><b>신호</b> ${pdEsc(b.sig)}</p><div class="note">${pdEvLinks(b.ev)}${b.scen?.length?`<br>치명적 피해 시나리오: ${scen(b.scen)}`:''}</div>`,'pd-apoc-'+b.id)).join(''))}
    <div style="font-weight:600;margin-top:10px">세 글이 말하는 것</div>
    ${pdGrid(340,A.views.map(v=>pdCard(`${pdEsc(v.src.outlet)} <span class="note">· ${pdEsc(v.src.date)} · 읽은 범위 ${pdEsc(v.read)}</span>`,`<div class="note">${pdEsc(v.kind)}</div><p><b>입장</b> ${pdEsc(v.stance)}</p>${v.claims.length?`<b>주장</b>${ul(v.claims)}`:''}${v.resp.length?`<b>제안</b>${ul(v.resp)}`:''}<p><b>판별에 주는 뜻</b> ${pdEsc(v.so)}</p><div class="note">${src(v.src)}</div>`)).join(''))}
@@ -2451,6 +2469,7 @@ function renderPandApocalypse(){
    <div style="font-weight:600;margin-top:10px">대응 방향</div>
    <div class="tbl-wrap"><table class="kcmp" style="min-width:980px"><thead><tr><th>방향</th><th>근거</th><th>한국 현황</th><th>판별에서 쓰는 곳</th></tr></thead><tbody>${A.response.map(r=>`<tr><td style="white-space:normal"><b>${pdEsc(r.d)}</b></td><td style="white-space:normal">${pdEsc(r.why)}</td><td style="white-space:normal">${pdEsc(r.kr)}${r.ev?.length?`<div class="note">${pdEvLinks(r.ev)}</div>`:''}</td><td style="white-space:normal">${pdEsc(r.pd)}</td></tr>`).join('')}</tbody></table></div>
    <div style="font-weight:600;margin-top:10px">AI 사이버 팬데믹 판별에서 고려할 점</div>
+   ${pdApVuln()}
    ${pdGrid(300,A.consider.map((c,i)=>pdCard(`${i+1}. ${pdEsc(c.t)}`,`<p class="note">${pdEsc(c.why)}</p><p>${pdEsc(c.so)}</p>`)).join(''))}
    <div><b>하지 않은 것</b>${ul(A.not)}</div>
    <p>${pdEsc(A.reading)}</p>
@@ -2459,6 +2478,8 @@ function renderPandApocalypse(){
     g.addEventListener('pointerenter',ev=>showTip(ev,[['b',o.name],['',`${o.date} · 전파력 ${o.sev.A} · 중증도 ${o.sev.B} · 대응 부담 ${o.sev.C}`],['',o.fact]])); g.addEventListener('pointermove',moveTip); g.addEventListener('pointerleave',hideTip);
     g.addEventListener('click',()=>$('#pd-case-'+o.id)?.scrollIntoView({behavior:'smooth',block:'center'})); });
   box.querySelectorAll('.pdApBr').forEach(g=>g.addEventListener('click',()=>$('#pd-apoc-'+g.dataset.id)?.scrollIntoView({behavior:'smooth',block:'center'})));
+  box.querySelectorAll('.pdApV').forEach(el=>{ const r=pdApVuln.rows[+el.dataset.i];
+    el.addEventListener('pointerenter',ev=>showTip(ev,[['b',r.m.replace('-','.')],['',`NVD 공개 CVE ${r.cve.toLocaleString()}건 (×${r.c.toFixed(1)})`],['',`CISA KEV 신규 등재 ${r.kev}건 (×${r.k.toFixed(1)})`]])); el.addEventListener('pointermove',moveTip); el.addEventListener('pointerleave',hideTip); });
   pdWireEv(box);
 }
 /* AI 사이버 팬데믹: 단계 상승 확률(escalation). 분석자 추정. 식은 data/cyber-pandemic.json escalation.method와 같다 */
