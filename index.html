@@ -2741,6 +2741,91 @@ function renderPandCompanies(){
    <div style="font-weight:600;margin-top:6px">평가 기관</div>${pdGrid(300,C.evaluators.map(x=>pdCard(pdEsc(x.c),`<div>${pdEsc(x.t)}</div><div class="note" style="margin-top:4px">한계: ${pdEsc(x.note)}</div><div class="note">${pdEvLinks(x.ev)}${x.sources?' · '+pdSrc(x.sources):''}</div>`)).join(''))}<p>${pdEsc(C.reading)}</p>`;
   pdWireEv(box);
 }
+/* AI 사이버 팬데믹: 팬데믹에서 아포칼립스까지 진행 시나리오(apoc_scenario). 가상 장면·피해 규모 범위·부처 조치는 분석자 정리.
+   단계 흐름·분야 상태는 먹색 농도만 쓴다. 조문은 klFocus, 모범 사례는 #bp-, 과제는 #krp-·#krs-, 경보 빈틈은 #pd-gap- 로 잇는다. 주소: #pd-sc-<단계 id>·#pd-sc-d-<분야 id>·#pd-sc-m-<부처 id> */
+const PD_SC_OP=[0,.18,.45,.85];
+function pdScBp(ids){ const C=DATA.bestPractice?.cases||[]; return (ids||[]).map(id=>{ const c=C.find(x=>x.id===id); return `<a href="#${pdEsc(id)}">${pdEsc(c?c.org:id)}</a>`; }).join(' · '); }
+function pdScLaw(ids){ return (ids||[]).map(id=>`<button type="button" class="pdScKl" data-kl="${pdEsc(id)}" style="font-size:12px">${pdEsc(typeof klLabel==='function'?klLabel(id):id)}</button>`).join(' '); }
+function pdScFlow(S){
+  const n=S.phases.length, W=980, bw=176, gap=(W-n*bw)/(n-1), H=150, y=34, bh=92;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="AI 사이버 팬데믹에서 사이버 아포칼립스까지 다섯 단계">`;
+  S.phases.forEach((p,i)=>{ const x=i*(bw+gap), sev=Math.max(p.sev.A,p.sev.B), op=[0,.05,.1,.2,.32][sev], dark=false;
+    if(i<n-1) s+=`<path d="M${x+bw},${y+bh/2} L${x+bw+gap-6},${y+bh/2}" style="stroke:var(--ink-2);stroke-width:1.6"/><path d="M${x+bw+gap-10},${y+bh/2-5} L${x+bw+gap-3},${y+bh/2} L${x+bw+gap-10},${y+bh/2+5}" style="fill:none;stroke:var(--ink-2);stroke-width:1.6"/>`;
+    s+=`<g class="pdScPh" data-id="${pdEsc(p.id)}" style="cursor:pointer"><text x="${x+bw/2}" y="${y-12}" text-anchor="middle" style="font-size:11px;fill:var(--ink-3)">${pdEsc(p.t)}</text>
+      <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="7" style="fill:var(--ink);fill-opacity:${op};stroke:var(--ink-2);stroke-width:${p.id==='p3'?2.4:1}"/>
+      <text x="${x+10}" y="${y+22}" style="font-size:14px;font-weight:700;fill:var(--ink)">${i}. ${pdEsc(p.name)}</text>
+      <text x="${x+10}" y="${y+42}" style="font-size:11px;fill:var(--ink-2)">${pdEsc(p.stage.length>17?p.stage.slice(0,16)+'…':p.stage)}</text>
+      <text x="${x+10}" y="${y+62}" style="font-size:11px;fill:var(--ink-2)">전파력 ${p.sev.A} · 중증도 ${p.sev.B} · 부담 ${p.sev.C}</text>
+      <text x="${x+10}" y="${y+80}" style="font-size:11px;fill:var(--ink-3)">${p.bridges.length?'다리 '+pdEsc(p.bridges.join('·')):'해제 기준으로'}</text>
+      <title>${pdEsc(p.title)}</title></g>`; });
+  return s+'</svg>';
+}
+function pdScMatrix(S){
+  const ph=S.phases.slice(0,4), N=S.state_names;
+  const cell=(d,i)=>{ const v=d.st[i], txt=d.hit[ph[i].id]||'평소대로 운영'; return `<td class="pdScCell" data-tt="${pdEsc(d.name+' · '+ph[i].name+': '+N[v]+' — '+txt)}" style="text-align:center;background:color-mix(in srgb, var(--ink) ${Math.round(PD_SC_OP[v]*100)}%, transparent);color:${v===3?'var(--panel)':'var(--ink)'};font-size:12px">${pdEsc(N[v])}</td>`; };
+  const ord=d=>d.order?`${d.order}`:'자체';
+  return `<div class="tbl-wrap"><table class="kcmp" style="min-width:760px"><thead><tr><th>분야</th>${ph.map(p=>`<th><a href="#pd-sc-${pdEsc(p.id)}">${pdEsc(p.name)}</a></th>`).join('')}<th>회복 순서</th><th>소관</th></tr></thead><tbody>${S.domains.map(d=>`<tr><td><a href="#pd-sc-d-${pdEsc(d.id)}"><b>${pdEsc(d.name)}</b></a></td>${ph.map((_,i)=>cell(d,i)).join('')}<td style="text-align:center">${ord(d)}</td><td style="white-space:normal;font-size:12px">${pdEsc(d.org)}</td></tr>`).join('')}</tbody></table></div>
+   <div class="note">칸이 진할수록 많이 멈춘 상태입니다(${N.map((x,i)=>`${['□','▤','▦','■'][i]} ${pdEsc(x)}`).join(' · ')}). 칸에 마우스를 올리면 그 단계에서 일어나는 일이 보입니다. ${pdEsc(S.dep_note)}</div>`;
+}
+function renderPandScenario(){
+  const P=DATA.cyberPandemic, S=P?.apoc_scenario, box=$('#pdScen'); if(!S||!box) return;
+  const ul=xs=>`<ul style="margin:4px 0;padding-left:20px">${xs.map(x=>`<li>${pdEsc(x)}</li>`).join('')}</ul>`;
+  const gapL=ids=>(ids||[]).filter(Boolean).map(id=>{ const g=P.alert_gaps?.items.find(x=>x.id===id); return `<a href="#pd-gap-${pdEsc(id)}">${pdEsc(id)}${g?' '+pdEsc(g.t):''}</a>`; }).join(' · ');
+  const scenL=ids=>(ids||[]).map(id=>{ const sc=(DATA.beyondScen?.scenarios||[]).find(x=>x.id===id); return `<a href="#bs-${pdEsc(id)}">${pdEsc(id)}${sc?' '+pdEsc(sc.title):''}</a>`; }).join(' · ');
+  const brL=ids=>(ids||[]).map(id=>{ const b=P.apocalypse?.bridges.find(x=>x.id===id); return `<a href="#pd-apoc-${pdEsc(id)}">${pdEsc(id)}${b?' '+pdEsc(b.name):''}</a>`; }).join(' · ');
+  const phase=p=>pdCard(`${pdEsc(p.name)}: ${pdEsc(p.title)} <span class="note">· ${pdEsc(p.t)} · ${pdEsc(p.stage)}</span>`,
+    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px">
+      <div><b>어떻게 퍼지나</b>${ul(p.spread)}</div>
+      <div><b>지금 제도 때문에 생기는 일</b><ul style="margin:4px 0;padding-left:20px">${p.inst.map(i=>`<li>${pdEsc(i.t)}<div class="note">대응 단계: <a href="#pd-sc-kst">${pdEsc(i.fn)}</a>${i.gap.length?' · 경보 빈틈 '+gapL(i.gap):''}</div></li>`).join('')}</ul></div></div>
+     <div style="margin-top:6px"><b>피해와 규모</b><div class="tbl-wrap"><table class="kcmp" style="min-width:760px"><thead><tr><th style="width:150px">피해</th><th style="width:220px">규모(범위)</th><th>근거</th></tr></thead><tbody>${p.harm.map(h=>`<tr><td><b>${pdEsc(h.k)}</b></td><td style="white-space:normal">${pdEsc(h.scale)}</td><td style="white-space:normal;font-size:12px">${pdEsc(h.basis)}${h.ev?.length||h.bp?.length?`<div class="note">${pdEvLinks(h.ev)}${h.bp?.length?(h.ev?.length?' · ':'')+pdScBp(h.bp):''}</div>`:''}</td></tr>`).join('')}</tbody></table></div></div>
+     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:10px;margin-top:8px">
+      <div style="border-left:3px solid var(--ink-3);padding:4px 10px"><b>지금 제도대로 가면(부정)</b><p style="margin:4px 0">${pdEsc(p.neg)}</p><div class="note">부정 사례: ${pdEvLinks(p.neg_ev)}</div></div>
+      <div style="border-left:3px solid var(--ink);padding:4px 10px"><b>복원력을 갖췄다면(긍정)</b><p style="margin:4px 0">${pdEsc(p.pos)}</p><p class="note" style="margin:4px 0">${pdEsc(p.pos_note)}</p><div class="note">긍정 사례: ${pdScBp(p.pos_bp)}${p.pos_ev?.length?' · '+pdEvLinks(p.pos_ev):''}</div></div></div>
+     <p style="margin:8px 0 2px"><b>다음 단계로 넘어가는 신호</b> ${pdEsc(p.signal)}</p><p style="margin:2px 0"><b>이 단계의 결정</b> ${pdEsc(p.decide)}</p>
+     ${p.bridges.length||p.scen.length?`<div class="note">${p.bridges.length?'아포칼립스로 가는 다리: '+brL(p.bridges):''}${p.scen.length?(p.bridges.length?'<br>':'')+'치명적 피해 시나리오: '+scenL(p.scen):''}</div>`:''}`,'pd-sc-'+p.id);
+  const dom=d=>pdCard(`${pdEsc(d.name)} <span class="note">· ${pdEsc(d.org)}</span>`,
+    `<div class="note">${S.phases.slice(0,4).filter(p=>d.hit[p.id]).map(p=>`<b>${pdEsc(p.name)}</b> ${pdEsc(d.hit[p.id])}`).join('<br>')}</div>
+     <p style="margin:6px 0 2px"><b>끝까지 지킬 기능</b> ${pdEsc(d.min)}</p><p style="margin:2px 0"><b>수동·대체 수단</b> ${pdEsc(d.manual)}</p>
+     <ol style="margin:4px 0;padding-left:20px"><li><b>막기(전조·팬데믹)</b> ${pdEsc(d.prevent)}</li><li><b>버티기(전이·붕괴)</b> ${pdEsc(d.hold)}</li><li><b>회복</b> ${pdEsc(d.recover)}</li></ol>
+     <div class="note">${d.bp.length?'긍정 사례: '+pdScBp(d.bp):''}${d.neg.length?(d.bp.length?'<br>':'')+'부정 사례: '+pdEvLinks(d.neg):''}</div>
+     <div style="margin-top:4px">${d.laws.length?pdScLaw(d.laws):`<span class="note">${pdEsc(d.laws_note||'')}</span>`}</div>`,'pd-sc-d-'+d.id);
+  const ph=S.phases;
+  const minTbl=`<div class="tbl-wrap"><table class="kcmp" style="min-width:1100px"><thead><tr><th>부처·기관</th>${ph.map(p=>`<th><a href="#pd-sc-${pdEsc(p.id)}">${pdEsc(p.name)}</a></th>`).join('')}</tr></thead><tbody>${S.ministries.map(m=>`<tr><td><a href="#pd-sc-m-${pdEsc(m.id)}"><b>${pdEsc(m.name)}</b></a></td>${m.act.map(a=>`<td style="white-space:normal;font-size:12px${a==='—'?';color:var(--ink-3);text-align:center':''}">${pdEsc(a)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const min=m=>pdCard(`${pdEsc(m.name)} <span class="note">· ${pdEsc(m.role)}</span>`,
+    `<p style="margin:2px 0"><b>평시에 지금 할 일</b> ${pdEsc(m.prep)}</p>${m.gap?`<p style="margin:4px 0"><b>빈틈</b> ${pdEsc(m.gap)}</p>`:''}
+     <div style="margin-top:4px">${m.laws.length?pdScLaw(m.laws):`<span class="note">${pdEsc(m.laws_note||'')}</span>`}</div>
+     ${m.krs.length||m.krp.length||m.ev.length?`<div class="note" style="margin-top:4px">${m.krs.length?'국가사이버안보전략 '+m.krs.map(k=>`<a href="#krs-${pdEsc(k)}">${pdEsc(k)}</a>`).join(' · '):''}${m.krp.length?(m.krs.length?' · ':'')+'종합대책 과제 '+m.krp.map(k=>`<a href="#krp-${k}">${k}</a>`).join(' · '):''}${m.ev.length?(m.krs.length||m.krp.length?'<br>':'')+pdEvLinks(m.ev):''}</div>`:''}`,'pd-sc-m-'+m.id);
+  const dn=Object.fromEntries(S.domains.map(d=>[d.id,d.name])), R=S.recovery;
+  const KS=P.kr_structural?.items||[];
+  box.innerHTML=`<p class="note">${pdEsc(S.lead)}</p>
+   <div><b>가정</b>${ul(S.assume)}</div>
+   ${pdScFlow(S)}
+   <div class="note">상자를 누르면 그 단계 설명으로 갑니다. 상자 농도는 전파력·중증도 중 큰 값이고, 굵은 테두리가 아포칼립스 단계입니다. 단계 이름은 이 장 판별 체계의 단계를 따랐습니다.</div>
+   <div style="font-weight:600;margin-top:12px">단계별 전개: 확산, 제도 문제, 피해 규모, 두 갈림길</div>
+   <div style="display:grid;gap:10px;margin:8px 0">${ph.map(phase).join('')}</div>
+   <div style="font-weight:600;margin-top:12px">분야별로 번지는 모습과 대응</div>
+   ${pdScMatrix(S)}
+   ${pdGrid(360,S.domains.map(dom).join(''))}
+   <div style="font-weight:600;margin-top:12px">부처·기관별 단계 조치</div>
+   <p class="note">법 조문에 있는 권한으로 적었습니다. 줄 이름을 누르면 평시 준비, 빈틈, 근거 조문으로 갑니다. 조문 단추를 누르면 「국내 법령」 장의 원문이 열립니다.</p>
+   ${minTbl}
+   ${pdGrid(360,S.ministries.map(min).join(''))}
+   <div style="font-weight:600;margin-top:12px">복원력 회복: 순서와 원칙</div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px">
+    <div>${pdCard('다시 잇는 순서',`<ol style="margin:0;padding-left:20px">${R.order.map(o=>`<li><b>${o.ids.map(i=>`<a href="#pd-sc-d-${pdEsc(i)}">${pdEsc(dn[i])}</a>`).join('·')}</b> <span class="note">${pdEsc(o.why)}</span></li>`).join('')}</ol>`)}
+     ${pdCard('회복을 재는 지표',ul(R.metrics))}</div>
+    <div>${R.principles.map(r=>pdCard(pdEsc(r.t),`<p style="margin:2px 0">${pdEsc(r.d)}</p><div class="note">사례: ${pdScBp(r.bp)}</div>`)).join('<div style="height:8px"></div>')}</div></div>
+   <div id="pd-sc-kst" style="font-weight:600;margin-top:12px">제도 문제가 걸리는 대응 단계</div>
+   <p class="note">각 단계의 '지금 제도 때문에 생기는 일'이 이 장 「한국 대응 체계의 구조적 문제」의 어느 대응 단계에 해당하는지입니다.</p>
+   <div class="tbl-wrap"><table class="kcmp" style="min-width:820px"><thead><tr><th>대응 단계</th><th>구조 문제</th><th>이 시나리오에서 걸리는 단계</th></tr></thead><tbody>${KS.filter(k=>ph.some(p=>p.inst.some(i=>i.fn===k.fn))).map(k=>`<tr><td><b>${pdEsc(k.fn)}</b></td><td style="white-space:normal">${pdEsc(k.problem)}</td><td>${ph.filter(p=>p.inst.some(i=>i.fn===k.fn)).map(p=>`<a href="#pd-sc-${pdEsc(p.id)}">${pdEsc(p.name)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
+   <div style="font-weight:600;margin-top:12px">지금 법·제도에 없는 것</div>
+   ${pdGrid(320,S.gaps.map(g=>pdCard(pdEsc(g.t),`<p style="margin:2px 0">${pdEsc(g.d)}</p>${g.laws.length?`<div style="margin-top:4px">${pdScLaw(g.laws)}</div>`:''}${g.gap?`<div class="note">경보 빈틈 ${gapL([g.gap])}</div>`:''}`)).join(''))}
+   <div><b>하지 않은 것</b>${ul(S.not)}</div>
+   <p>${pdEsc(S.reading)}</p>`;
+  box.querySelectorAll('.pdScPh').forEach(g=>g.addEventListener('click',()=>$('#pd-sc-'+g.dataset.id)?.scrollIntoView({behavior:'smooth',block:'start'})));
+  box.querySelectorAll('.pdScKl').forEach(b=>b.addEventListener('click',()=>klFocus(b.dataset.kl)));
+  pdWireEv(box);
+}
 /* ---------- 「AI 사이버 팬데믹 판별」(rpand) — data/cyber-pandemic.json(정의·판정은 분석자 정리), 감시 지표는 build.mjs pandSeries·vuln-monthly ----------
    정의·현재 판정 → 감염병 체계 → 사이버 등급 체계 → 역학 개념 대응 → AI 전파 경로 → 판별 도구 → 심각도 → 단계 → 사례 적용 → 감시 지표 → 교훈 → 한계.
    동적 내용에는 h3·h4를 쓰지 않는다(anchorize). 색은 먹색만 쓴다(사건 트랙 색 없음). */
@@ -2757,7 +2842,7 @@ function renderPandemic(){
   $('#pdNow').innerHTML=`<div class="pd-now" style="border-left:3px solid var(--ink);padding:8px 12px;margin-top:10px"><div><b>현재 판정(${pdEsc(fmtD(C.date))})</b> ${pdEsc(C.verdict)} <span class="note">· ${pdEsc(C.score)}</span></div><p>${pdEsc(C.text)}</p><div class="note">지켜볼 지표: ${C.watch.map(pdEsc).join(' / ')}</div>${C.sources?`<div class="note">근거: ${pdSrc(C.sources)}</div>`:''}</div>`;
   renderPandPotential();
   renderPandAssess();
-  renderPandEscalation(); renderPandApocalypse(); renderPandGaps(); renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
+  renderPandEscalation(); renderPandApocalypse(); renderPandScenario(); renderPandGaps(); renderPandTail(); renderPandTrust(); renderPandEvidence(); renderPandWorm(); renderPandNations(); renderPandCompanies(); renderPandLinks(); renderPandReuse(); renderPandSurface(); renderPandKrStruct();
   // 감염병 체계
   $('#pdHealth').innerHTML=`<thead><tr><th>체계</th><th>기준·절차</th><th>코로나19 때</th><th>가져온 점</th></tr></thead><tbody>${D.health.map(x=>`<tr id="pd-${x.id}"><td style="min-width:160px"><b>${pdEsc(x.name)}</b><br><span class="note">${pdEsc(x.org)}</span></td><td style="white-space:normal"><ul style="margin:0;padding-left:16px">${x.criteria.map(c=>`<li>${pdEsc(c)}</li>`).join('')}</ul><div class="note">${pdSrc(x.sources)}</div></td><td style="white-space:normal;min-width:180px">${pdEsc(x.covid)}</td><td style="white-space:normal;min-width:180px">${pdEsc(x.take)}</td></tr>`).join('')}</tbody>`;
   // 사이버 등급 체계
@@ -4972,6 +5057,9 @@ function gsBuild(){
       for(const o of P.outbreaks) add('AI 사이버 팬데믹',o.name,o.date,[o.fact,o.why].join(' '),go('pd-case-'+o.id));
       if(P.apocalypse){ add('AI 사이버 팬데믹','사이버 아포칼립스와의 관계','cyber apocalypse',[P.apocalypse.define.text,P.apocalypse.reading].join(' '),go('pdApoc'));
         for(const b of P.apocalypse.bridges) add('사이버 아포칼립스',b.name,b.now,[b.d,b.sig].join(' '),go('pd-apoc-'+b.id)); }
+      const SC=P.apoc_scenario; if(SC){ for(const p of SC.phases) add('팬데믹→아포칼립스 시나리오',`${p.name}: ${p.title}`,p.t+' · '+p.stage,[...p.spread,p.neg,p.pos,...p.harm.map(h=>h.k+' '+h.scale)].join(' '),go('pd-sc-'+p.id));
+        for(const d of SC.domains) add('팬데믹→아포칼립스 시나리오',`분야 대응: ${d.name}`,d.org,[d.min,d.manual,d.prevent,d.hold,d.recover].join(' '),go('pd-sc-d-'+d.id));
+        for(const m of SC.ministries) add('팬데믹→아포칼립스 시나리오',`부처 조치: ${m.name}`,m.role,[...m.act,m.prep,m.gap].join(' '),go('pd-sc-m-'+m.id)); }
       for(const g of P.alert_gaps?.items||[]) add('기존 경보 체계의 빈틈',g.t,g.now,[g.why,g.fix,g.bio||''].join(' '),go('pd-gap-'+g.id)); } }
     const TH=DATA.threats; if(TH){ for(const t of TH.threats) add('위협',t.name_ko+(t.name_en?' ('+t.name_en+')':''),t.desc_ko||'',[t.mechanism_ko,(t.frameworks||[]).map(f=>f.name).join(' '),(t.examples||[]).map(e=>e.text_ko).join(' ')].join(' '),()=>{ gsClose(); TR.cat='all'; TR.ring='all'; TR.sector='all'; TR.q=''; TR.sel=t.id; TR.open=t.id; renderThreats(); setHash('tr-'+t.id); setTimeout(()=>document.getElementById('tr-'+t.id)?.scrollIntoView({behavior:'smooth',block:'center'}),60); });
       for(const u of TH.unacceptable||[]) add('허용할 수 없는 위험',u.name_ko,u.desc_ko||'',[u.harm_ko,u.why_ko,(u.basis||[]).map(b=>b.name).join(' ')].join(' '),()=>{ gsClose(); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); el.scrollIntoView({behavior:'smooth',block:'center'}); } }); }
