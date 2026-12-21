@@ -4408,10 +4408,10 @@ function renderKL(){
   const SIMV=[['all','전체'],['cross','재난·AI가 낀 쌍'],['high','0.5 이상']];
   const drawSim=()=>{ const box=$('#klSim'); box.replaceChildren(); let L=D.similar;
     if(KL.sim==='cross') L=L.filter(p=>/kr-disaster|kr-ai-basic/.test(p.a+p.b)); if(KL.sim==='high') L=L.filter(p=>p.score>=0.5);
-    for(const p of L.slice(0,KL.simMax||80)){ const a=klArt(p.a), b=klArt(p.b); if(!a||!b) continue; const d=h('details',{class:'gap-item'},box); const sm=h('summary',null,d); h('b',null,sm,p.score.toFixed(2)+'  '); sm.append(`${klLabel(p.a)}(${a.title}) ↔ ${klLabel(p.b)}(${b.title})`);
-      const g2=h('div',{class:'simpair'},d); for(const x of [a,b]){ const c2=h('div',null,g2); h('b',null,c2,klLabel(x.id)+' '+x.title); h('div',null,c2,KL.simFull?x.text:x.text.slice(0,900)+(x.text.length>900?' …':'')); } }
+    for(const p of L.slice(0,KL.simMax||80)){ const a=klArt(p.a), b=klArt(p.b); if(!a||!b) continue; const d=h('details',{class:'gap-item','data-a':p.a,'data-b':p.b},box); const sm=h('summary',null,d); h('b',null,sm,p.score.toFixed(2)+'  '); sm.append(`${klLabel(p.a)}(${a.title}) ↔ ${klLabel(p.b)}(${b.title})`);
+      const g2=h('div',{class:'simpair'},d); for(const x of [a,b]){ const c2=h('div',null,g2); h('b',null,c2,klLabel(x.id)+' '+x.title); h('div',null,c2,x.text.slice(0,900)+(x.text.length>900?' …':'')); } }
     if(!box.children.length) h('p',{class:'note'},box,'해당하는 쌍이 없습니다.'); };
-  KL.drawSim=drawSim;   // 책자(scripts/print/expand.js)가 simMax·simFull을 켜고 다시 그린다
+  KL.drawSim=drawSim;   // 책자(scripts/print/expand.js)가 simMax를 켜고 다시 그린다
   seg('#klSimSeg',SIMV,()=>KL.sim,v=>{KL.sim=v; drawSim();}); drawSim();
   $('#klSimNote').textContent=`서로 다른 법률군의 조문 쌍을 글자 3-gram TF-IDF 코사인 유사도로 비교해 0.22 이상인 ${D.similar.length}쌍을 찾았습니다(목적·벌칙·과태료 같은 형식 조문 제외). 높을수록 문장이 비슷합니다. 같은 의무를 두 법이 거의 같은 말로 정한 곳(예: 정보통신망법과 개인정보 보호법의 분쟁조정·과징금)이 위에 옵니다. 기계 계산이라 의미가 같은지는 원문으로 확인해야 합니다.`;
   // 검색 필터
