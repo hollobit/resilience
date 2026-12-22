@@ -4162,6 +4162,78 @@ function renderGlossary(){ const box=$('#glossList'); if(!box) return;
   }
   if(rows.length>GLOSS_F.limit){ const m=h('div',{class:'more'},box); h('button',{type:'button',class:'btn',onclick:()=>{ GLOSS_F.limit+=200; renderGlossary(); }},m,`더 보기 (${rows.length-GLOSS_F.limit}개 남음)`); h('button',{type:'button',class:'btn',onclick:()=>{ GLOSS_F.limit=99999; renderGlossary(); }},m,'전체 보기'); }
 }
+/* ---------- 「개념과 용어」 위험·안전·취약점·복원력 개념도 (#cqPanel) ----------
+   SOTIF(ISO 21448)의 '알려짐/모름 × 안전/불안전' 네 칸 그림을 빌려, 보안·안전 활동이 줄이는 것(발생 가능성)과
+   복원력이 줄이는 것(사고가 난 뒤의 기능 하락 깊이·회복 시간)을 한 그림에 놓는다. 칸 크기·곡선은 개념 표현이며 측정값이 아니다.
+   정의는 용어집 원장(DATA.glossary)의 id로 끌어온다(원장에 없으면 그 줄을 뺀다). 색은 먹색·--warn·--crit만 쓴다. */
+const CQ_DEFS=[
+  ['위험','risk',['eu-ai-act-risk','iso31000-risk'],'칸의 크기와 그 안 사건의 심각도. 세로 허용 기준선 왼쪽이 감당할 수 없는 위험이다.'],
+  ['안전','safety',['isoiectr24028-3-34'],'허용 기준선 오른쪽. 감당할 수 없는 위험이 없는 상태이며 위험이 0인 상태가 아니다.'],
+  ['취약점','vulnerability',['isoiec27090-3-9'],'노랑(알려진 취약점)과 빨강(모르는 취약점) 칸. 위협이 이 약점을 악용하면 사고가 된다.'],
+  ['복원력','resilience',['iec-iev-192-01-40-resilience','cyber-resiliency'],'③의 선. 필수 성능 기준선 위에서 견디고, 허용 시간 안에 되돌리고, 교훈으로 더 나아지는 능력이다.'],
+  ['남은 위험','residual-risk',['iso27005-residual-risk'],'②에 남은 노랑·빨강. 활동을 해도 0이 되지 않아 ③이 필요하다.'],
+  ['감당할 수 있는 위험','tolerable-risk',['iec62443-3-2-tolerable-risk'],'①·②의 세로선(허용 기준선). 어디에 그을지는 조직·사회가 정한다.']
+];
+function cqCell(x,y,w,h,fill,op,lines,tc,fs=12){
+  const cy=y+h/2-(lines.length-1)*(fs+3)/2+4;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:${fill};fill-opacity:${op}"/>`+lines.map((l,i)=>`<text x="${x+w/2}" y="${cy+i*(fs+3)}" text-anchor="middle" style="font-size:${i?fs-1:fs}px;font-weight:${i?400:600};fill:${tc}">${pdEsc(l)}</text>`).join('');
+}
+function cqQuad(x0,y0,W,H,vx,hy,title,cells){
+  const ax='stroke:var(--ink);stroke-width:2';
+  let s=`<text x="${x0}" y="${y0-34}" style="font-size:13px;font-weight:700;fill:var(--ink)">${pdEsc(title)}</text>`;
+  const nar=vx-x0<100; // 왼쪽 칸이 좁으면 머리말을 축선 바깥쪽으로 붙인다
+  s+=`<text x="${nar?vx-6:(x0+vx)/2}" y="${y0-10}" text-anchor="${nar?'end':'middle'}" style="font-size:11.5px;fill:var(--ink-2)">감당할 수 없음</text><text x="${nar?vx+6:(vx+x0+W)/2}" y="${y0-10}" text-anchor="${nar?'start':'middle'}" style="font-size:11.5px;fill:var(--ink-2)">감당할 수 있음</text>`;
+  s+=`<text x="${x0-8}" y="${(y0+hy)/2+4}" text-anchor="end" style="font-size:11.5px;fill:var(--ink-2)">알려짐</text><text x="${x0-8}" y="${(hy+y0+H)/2+4}" text-anchor="end" style="font-size:11.5px;fill:var(--ink-2)">모름</text>`;
+  s+=cells.join('');
+  s+=`<line x1="${vx}" y1="${y0-22}" x2="${vx}" y2="${y0+H+14}" style="${ax}"/><line x1="${x0-6}" y1="${hy}" x2="${x0+W+14}" y2="${hy}" style="${ax}"/>`;
+  return s+`<text x="${vx}" y="${y0+H+28}" text-anchor="middle" style="font-size:10.5px;fill:var(--ink-3)">허용 기준선</text>`;
+}
+function cqSvg(){
+  const W='var(--panel)', I='var(--ink)', C='var(--crit)', A='var(--warn)';
+  let s=`<svg viewBox="0 0 1000 660" width="100%" style="max-width:1000px;display:block" role="img" aria-label="위험·안전·취약점·복원력 개념도: 알려짐·모름과 감당할 수 있음·없음 네 칸, 보안·안전 활동 뒤 칸의 변화, 남은 위험이 사고가 됐을 때 기능 곡선">`;
+  // ① 지금
+  s+=cqQuad(90,70,280,240,230,190,'① 지금',[
+    cqCell(90,70,140,120,A,.9,['알려진 취약점','고칠 대상'],'#16202a'),
+    cqCell(90,190,140,120,C,.9,['모르는 취약점','제로데이·새 공격 표면'],'#fff'),
+    cqCell(230,70,140,120,I,.55,['검증된 안전','남은 위험은 받아들임'],W),
+    cqCell(230,190,140,120,I,.18,['모르지만 안전','아직 확인 안 함'],I)]);
+  // 가운데 화살표와 활동
+  s+=`<polygon points="405,150 405,230 470,190" style="fill:var(--ink-3);fill-opacity:.4"/>`;
+  [['보안·안전 활동',1],['찾기: 모름 → 알려짐',0],['평가·레드팀·취약점 공개',2],['고치기: 감당 불가 → 가능',0],['패치·통제·설계 변경',2]].forEach(([t,k],i)=>{ s+=`<text x="437" y="${258+i*15}" text-anchor="middle" style="font-size:${k===1?12:11}px;font-weight:${k===1?700:400};fill:${k===2?'var(--ink-3)':I}">${pdEsc(t)}</text>`; });
+  // ② 활동 뒤
+  s+=cqQuad(530,70,280,240,580,275,'② 보안·안전 활동 뒤',[
+    `<rect x="530" y="70" width="50" height="205" style="fill:${A};fill-opacity:.9"/><text transform="translate(559,172) rotate(-90)" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#16202a">못 고친 취약점(보완 통제)</text>`,
+    `<rect x="530" y="275" width="50" height="35" style="fill:${C};fill-opacity:.9"/>`,
+    cqCell(580,70,230,205,I,.55,['검증된 안전','넓어짐'],W),
+    cqCell(580,275,230,35,I,.18,['모르지만 안전'],I,11)]);
+  s+=`<path d="M555,310 L555,358 L640,358" style="fill:none;stroke:${C};stroke-width:1.2"/><text x="645" y="362" style="font-size:11px;fill:var(--ink)">남은 빨강은 0이 되지 않는다 → ③</text>`;
+  // AI가 바꾸는 것
+  s+=`<text x="842" y="70" style="font-size:12px;font-weight:700;fill:${I}">AI가 바꾸는 것</text>`;
+  [['찾는 속도','방어도 공격도 빨라진다'],['새 공격 표면','에이전트·모델·도구 연결이','빨강 칸을 다시 넓힌다'],['악용까지 시간','노랑 칸에 머무는 시간이','곧 위험이 된다']].forEach((b,i)=>{ const y=96+i*66; s+=`<rect x="836" y="${y-14}" width="3" height="${b.length*15}" style="fill:${I}"/>`+b.map((t,j)=>`<text x="846" y="${y+j*15}" style="font-size:${j?10.5:11.5}px;font-weight:${j?400:600};fill:${j?'var(--ink-2)':I}">${pdEsc(t)}</text>`).join(''); });
+  // ③ 복원력 곡선
+  const L=90, R=960, Y0=420, TH=500, AX=590, ev=300;
+  s+=`<text x="${L}" y="388" style="font-size:13px;font-weight:700;fill:${I}">③ 남은 위험이 현실이 될 때: 복원력</text>`;
+  s+=`<line x1="${L}" y1="${AX}" x2="${R}" y2="${AX}" style="stroke:var(--ink-3)"/><line x1="${L}" y1="400" x2="${L}" y2="${AX}" style="stroke:var(--ink-3)"/><text x="${R}" y="${AX+16}" text-anchor="end" style="font-size:10.5px;fill:var(--ink-3)">시간</text>`;
+  s+=`<text transform="translate(${L-10},${(400+AX)/2}) rotate(-90)" text-anchor="middle" style="font-size:10.5px;fill:var(--ink-3)">필수 기능 수준</text>`;
+  s+=`<line x1="${L}" y1="${TH}" x2="${R}" y2="${TH}" style="stroke:${C};stroke-dasharray:6 4;stroke-width:1.3"/><text x="${R}" y="${TH-6}" text-anchor="end" style="font-size:10.5px;fill:var(--ink-2)">필수 성능 기준선(허용 가능한 최저 기능)</text>`;
+  const lo=`M${ev},${Y0} L320,575 L520,575 L820,442 L${R},442`, hi=`M${ev},${Y0} L318,470 L380,470 L520,424 L600,408 L${R},408`;
+  s+=`<path d="${lo} L${R},${Y0} Z" style="fill:${C};fill-opacity:.10"/><path d="M${ev},${Y0} L318,470 L380,470 L520,424 L540,${Y0} Z" style="fill:${I};fill-opacity:.10"/>`;
+  s+=`<path d="M${L},${Y0} L${ev},${Y0}" style="fill:none;stroke:${I};stroke-width:2.5"/><path d="${lo}" style="fill:none;stroke:var(--ink-3);stroke-width:2;stroke-dasharray:5 4"/><path d="${hi}" style="fill:none;stroke:${I};stroke-width:2.5"/>`;
+  s+=`<line x1="${ev}" y1="400" x2="${ev}" y2="${AX}" style="stroke:${C};stroke-width:1.2"/><text x="${ev+6}" y="408" style="font-size:11px;fill:var(--ink)">사고: 노랑·빨강 칸이 터짐</text>`;
+  s+=`<text x="${L+4}" y="${Y0-6}" style="font-size:10.5px;fill:var(--ink-2)">평소 기능</text>`;
+  s+=`<text x="${R}" y="400" text-anchor="end" style="font-size:11px;font-weight:600;fill:${I}">복원력 높음: 기준선 위에서 견디고 빨리 되돌리며, 교훈으로 더 나아짐(→ ①의 '알려짐')</text>`;
+  s+=`<text x="330" y="566" style="font-size:11px;font-weight:600;fill:var(--ink-2)">복원력 낮음: 기준선 아래로 떨어져 오래 멈춤</text>`;
+  [[L,ev,'예상·대비'],[ev,380,'견딤·흡수'],[380,520,'복구'],[520,R,'적응']].forEach(([a,b,t],i)=>{ if(i) s+=`<line x1="${a}" y1="${AX}" x2="${a}" y2="${AX+6}" style="stroke:var(--ink-3)"/>`; s+=`<text x="${(a+b)/2}" y="${AX+30}" text-anchor="middle" style="font-size:11px;fill:var(--ink-2)">${pdEsc(t)}</text>`; });
+  return s+'</svg>';
+}
+function renderConceptQuad(){
+  const box=$('#cqFig'), tb=$('#cqDefs'); if(!box||!tb) return;
+  box.innerHTML=cqSvg();
+  const G=new Map((DATA.glossary||[]).map(x=>[x.id,x]));
+  const rows=CQ_DEFS.map(([ko,key,ids,fig])=>({ko,fig,defs:ids.map(id=>G.get(id)).filter(Boolean)})).filter(r=>r.defs.length);
+  tb.innerHTML=`<thead><tr><th>용어</th><th>표준·법의 정의(용어집 원장)</th><th>그림에서</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap"><a href="#concepts" class="cq-term">${pdEsc(r.ko)}</a></td><td>${r.defs.map(d=>`${pdEsc(d.definition_ko)} <span class="note">(${pdEsc(d.source?.doc||'')}${d.source?.section?' '+pdEsc(d.source.section):''})</span>`).join('<br>')}</td><td>${pdEsc(r.fig)}</td></tr>`).join('')}</tbody>`;
+  tb.querySelectorAll('.cq-term').forEach(a=>a.addEventListener('click',ev=>{ ev.preventDefault(); if(typeof glossFocus==='function') glossFocus(a.textContent); }));
+}
 // 「개념과 용어」 복원력 3차원 개념도 (three.js 0.147.0 UMD, 이 장을 처음 열 때만 불러온다)
 // 자료: DATA.c3d (scripts/concept3d-data.mjs: 정의는 용어집 원장, 분야는 res-sectors.json). 배치·관계 설명은 분석자 정리.
 const C3_LIB = [
@@ -4830,7 +4902,7 @@ function cvInit(){ const wrap=$('.wrap'), hd=wrap?.querySelector('header'); if(!
    장 하나에 그리기 진입 함수 하나(chap_장id). 진입 함수는 그 장의 부품 함수만 부르고, 부품 함수는 그 장의 요소만 다룬다.
    새 장을 만들면 template.html에 <section>, build.mjs RES_IDS·목차·validate-res.mjs CHAPTER_DATA, 여기 chap_장id를 함께 더한다. */
 function chap_resov(){ renderResovTiles(); renderResovRecent(); renderResovNext(); }
-function chap_concepts(){ chapTiles('concepts'); renderGlossary(); renderConcept3d(); renderOntology(); }
+function chap_concepts(){ chapTiles('concepts'); renderGlossary(); renderConceptQuad(); renderConcept3d(); renderOntology(); }
 function chap_rthreat(){ chapTiles('rthreat'); renderBeyondText(); renderThreats(); renderBeyondScen(); }
 function chap_rpand(){ chapTiles('rpand'); renderPandemic(); }
 function chap_rclass(){ chapTiles('rclass'); renderRcDef(); renderRcAxes(); renderRcFlow(); renderRcTime(); renderRcCmp(); renderRcMatrix(); renderRcComp(); renderRcRto(); renderRcProd(); renderRcList(); renderRcRead(); }
