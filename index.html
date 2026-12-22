@@ -970,6 +970,21 @@ function ttFind(el){
 document.addEventListener('pointerover',ev=>{ const el=ttFind(ev.target); if(el!==ttCand){ clearTimeout(ttTimer); ttTimer=0; ttCand=el; } ttEval(ev); },{passive:true});
 document.addEventListener('pointerout',ev=>{ const to=ttFind(ev.relatedTarget); if(to!==ttCand){ clearTimeout(ttTimer); ttTimer=0; if(ttOwner&&tipOwner===ttOwner&&!tipInside(ev.relatedTarget)){ hideTip(); ttOwner=null; } ttCand=to; } },{passive:true});
 document.addEventListener('pointermove',ev=>{ if(ttCand) ttEval(ev); },{passive:true});
+// 선 그래프의 세로 칸(십자선) 툴팁: 칸 전체가 아니라 그 칸의 선 값 가까이(화면 TIP_NEAR px)에 있을 때만 띄운다.
+// 칸이 그래프 높이 전체라 선에서 먼 빈 곳·다른 패널에서도 툴팁이 따라다니던 문제(2026-12-22 사용자 요청).
+// ys는 그 칸의 선 값 SVG y 좌표 목록(없으면 요소의 data-ys). on/off는 십자선 표시·숨김.
+const TIP_NEAR=26;
+function tipNear(el,ev,ys){
+  const svg=el instanceof SVGSVGElement?el:el.ownerSVGElement, m=svg?.getScreenCTM?.(); if(!m||!ys?.length) return true;
+  const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m.inverse()), k=Math.hypot(m.c,m.d)||1;
+  return ys.some(y=>Number.isFinite(y)&&Math.abs(p.y-y)*k<=TIP_NEAR);
+}
+function colTip(el,{ys,lines,on,off}){
+  const Y=()=>typeof ys==='function'?ys():ys||(el.dataset.ys||'').split(',').filter(Boolean).map(Number);
+  const upd=ev=>{ if(tipNear(el,ev,Y())){ if(tipOwner!==el||tip.hidden){ on?.(ev); showTip(ev,lines()); } else moveTip(ev); } else if(tipOwner===el){ hideTip(); off?.(); } };
+  el.addEventListener('pointerenter',upd); el.addEventListener('pointermove',upd);
+  el.addEventListener('pointerleave',()=>{ if(tipOwner===el) hideTip(); off?.(); });
+}
 function evTipLines(e){ const L=[['d',fmtD(e.date)+' · '+(LANE_OF[e.track]?.name||'')+' · '+(REGION_NAME[e.region]||e.region)],['b',e.title]]; if(e.scale) L.push(['',e.scale]); return L; }
 
 /* ---------- 모양 ---------- */
@@ -1898,7 +1913,7 @@ function renderSim(){
     // 십자선
     const cross=sv('line',{y1:top,y2:bot,style:'stroke:var(--ink-3);stroke-width:1',visibility:'hidden'},svg);
     const hit=sv('rect',{x:8,y:top,width:W-RW-16,height:bot-top,style:'fill:transparent'},svg);
-    hit.addEventListener('pointermove',ev=>{ const r=svg.getBoundingClientRect(); const px=(ev.clientX-r.left)*(W/r.width); const q=clamp(Math.round((px-8)/(W-RW-16)*(NQ-1)),0,NQ-1); cross.setAttribute('x1',x(q)); cross.setAttribute('x2',x(q)); cross.setAttribute('visibility','visible'); showTip(ev,[['d',qLabel(q)],['b',`공백 ${(sim.A[q]-sim.D[q]).toFixed(1)}`],['',`공격 ${sim.A[q].toFixed(1)} · 방어 ${sim.D[q].toFixed(1)}`],['',`현재 추세 방어 ${base.D[q].toFixed(1)}`]]); });
+    hit.addEventListener('pointermove',ev=>{ const r=svg.getBoundingClientRect(); const px=(ev.clientX-r.left)*(W/r.width); const q=clamp(Math.round((px-8)/(W-RW-16)*(NQ-1)),0,NQ-1); if(!tipNear(svg,ev,[y(sim.A[q]),y(sim.D[q])])){ if(tipOwner===hit) hideTip(); cross.setAttribute('visibility','hidden'); return; } cross.setAttribute('x1',x(q)); cross.setAttribute('x2',x(q)); cross.setAttribute('visibility','visible'); showTip(ev,[['d',qLabel(q)],['b',`공백 ${(sim.A[q]-sim.D[q]).toFixed(1)}`],['',`공격 ${sim.A[q].toFixed(1)} · 방어 ${sim.D[q].toFixed(1)}`],['',`현재 추세 방어 ${base.D[q].toFixed(1)}`]]); });
     hit.addEventListener('pointerleave',()=>{ cross.setAttribute('visibility','hidden'); hideTip(); });
   }
   // 연도별 막대
@@ -2442,7 +2457,7 @@ function pdApVuln(){
   s+=`<path d="${line('c')}" style="fill:none;stroke:var(--ink);stroke-width:2"/><path d="${line('k')}" style="fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4"/>`;
   const e=R[R.length-1]; let cy=Y(e.c), ky=Y(e.k); if(Math.abs(cy-ky)<16){ const c=(cy+ky)/2, d=cy>=ky?8:-8; cy=c+d; ky=c-d; }
   s+=`<text x="${X(R.length-1)+8}" y="${cy+4}" style="font-size:12px;fill:var(--ink)">공개 CVE ×${e.c.toFixed(1)}</text><text x="${X(R.length-1)+8}" y="${ky+4}" style="font-size:12px;fill:var(--ink)">KEV 신규 ×${e.k.toFixed(1)}</text>`;
-  R.forEach((r,i)=>{ const x0=X(Math.max(0,i-.5)), x1=X(Math.min(R.length-1,i+.5)); s+=`<rect class="pdApV" data-i="${i}" x="${x0}" y="${T}" width="${x1-x0}" height="${H-T-Bt}" style="fill:transparent"/>`; });
+  R.forEach((r,i)=>{ const x0=X(Math.max(0,i-.5)), x1=X(Math.min(R.length-1,i+.5)); s+=`<rect class="pdApV" data-i="${i}" data-ys="${Y(r.c).toFixed(1)},${Y(r.k).toFixed(1)}" x="${x0}" y="${T}" width="${x1-x0}" height="${H-T-Bt}" style="fill:transparent"/>`; });
   const last3=R.slice(-3), r25=y25.reduce((t,v)=>t+v.kev,0)/y25.reduce((t,v)=>t+v.cve,0), r3=last3.reduce((t,v)=>t+v.kev,0)/last3.reduce((t,v)=>t+v.cve,0);
   pdApVuln.rows=R;
   return `<div style="display:grid;grid-template-columns:minmax(320px,640px) 1fr;gap:12px;align-items:center;margin:8px 0">${s}</svg><div class="note">발견은 늘고, 실제 악용 등재는 덜 늡니다. 2025년 월평균을 1로 맞춘 지수입니다. 실선은 NVD 공개 CVE, 점선은 CISA KEV 신규 등재입니다. 최근 석 달(${pdEsc(last3[0].m)}~${pdEsc(e.m)}) 공개 CVE는 2025년의 약 ${(last3.reduce((t,v)=>t+v.c,0)/3).toFixed(1)}배, KEV 신규 등재는 약 ${(last3.reduce((t,v)=>t+v.k,0)/3).toFixed(1)}배입니다. 공개 건수 대비 등재 비율은 ${(r25*100).toFixed(2)}%에서 ${(r3*100).toFixed(2)}%로 낮아졌습니다. 론이 말한 월 4천 건 → 1만 6천 건, 사설이 인용한 '악용 약 0.2%'와 같은 흐름입니다. KEV는 미국 기관이 확인한 악용만 담으므로 실제 악용의 하한입니다. 진행 중인 달은 뺐습니다.</div></div>`;
@@ -2481,7 +2496,7 @@ function renderPandApocalypse(){
     g.addEventListener('click',()=>$('#pd-case-'+o.id)?.scrollIntoView({behavior:'smooth',block:'center'})); });
   box.querySelectorAll('.pdApBr').forEach(g=>g.addEventListener('click',()=>$('#pd-apoc-'+g.dataset.id)?.scrollIntoView({behavior:'smooth',block:'center'})));
   box.querySelectorAll('.pdApV').forEach(el=>{ const r=pdApVuln.rows[+el.dataset.i];
-    el.addEventListener('pointerenter',ev=>showTip(ev,[['b',r.m.replace('-','.')],['',`NVD 공개 CVE ${r.cve.toLocaleString()}건 (×${r.c.toFixed(1)})`],['',`CISA KEV 신규 등재 ${r.kev}건 (×${r.k.toFixed(1)})`]])); el.addEventListener('pointermove',moveTip); el.addEventListener('pointerleave',hideTip); });
+    colTip(el,{lines:()=>[['b',r.m.replace('-','.')],['',`NVD 공개 CVE ${r.cve.toLocaleString()}건 (×${r.c.toFixed(1)})`],['',`CISA KEV 신규 등재 ${r.kev}건 (×${r.k.toFixed(1)})`]]}); });
   pdWireEv(box);
 }
 /* AI 사이버 팬데믹: 파도 발생률(월)의 날짜별 변화. escalation.waves·r_log·r_from(data/cyber-pandemic.json). 값은 화면에서 계산한다 */
@@ -2523,16 +2538,15 @@ function pdWaveChart(E){
   s+=`<text x="${X(last.t)+8}" y="${Y(last.r)+4}" style="font-size:12px;fill:var(--ink)">${last.d.slice(5).replace('-','.')} ${last.r.toFixed(2)}</text>`;
   s+=`<line id="pdWaveX" x1="0" x2="0" y1="${Tp}" y2="${H-B}" style="stroke:var(--ink-3)" visibility="hidden"/>`;
   const dx=(X(t1)-X(t0))/(rows.length-1||1);
-  rows.forEach((x,i)=>{ s+=`<rect class="pdWaveHit" data-i="${i}" x="${X(x.t)-dx/2}" y="${Tp}" width="${dx}" height="${H-Tp-B}" style="fill:transparent"/>`; });
+  const logY=Object.fromEntries(logs.map(x=>[x.date,Y(x.r)]));
+  rows.forEach((x,i)=>{ s+=`<rect class="pdWaveHit" data-i="${i}" data-ys="${Y(x.r).toFixed(1)}${logY[x.d]!=null?','+logY[x.d].toFixed(1):''}" x="${X(x.t)-dx/2}" y="${Tp}" width="${dx}" height="${H-Tp-B}" style="fill:transparent"/>`; });
   return {svg:s+'</svg>',rows,X};
 }
 function pdWaveWire(box,E,ch){
   const g=box.querySelector('#pdWaveX'), log=Object.fromEntries((E.r_log||[]).map(x=>[x.date,x]));
   box.querySelectorAll('.pdWaveHit').forEach(el=>{ const x=ch.rows[+el.dataset.i], [pg,pk]=pdWaveProb(E,x.r), u=log[x.d];
-    const show=ev=>{ g.setAttribute('x1',ch.X(x.t)); g.setAttribute('x2',ch.X(x.t)); g.setAttribute('visibility','visible');
-      showTip(ev,[['b',x.d],['',`관측 파도 ${x.n}건 · 발생률 월 ${x.r.toFixed(2)}`],['',`이 값이면 3개월 안: 세계 → 심각 ${pdPct(pg)}, 한국 → 경계 ${pdPct(pk)}`],...(u?[['',`계산에 쓴 값 ${u.r}: ${u.note}`]]:[])]); };
-    el.addEventListener('pointerenter',show); el.addEventListener('pointermove',moveTip);
-    el.addEventListener('pointerleave',()=>{ hideTip(); g.setAttribute('visibility','hidden'); }); });
+    colTip(el,{lines:()=>[['b',x.d],['',`관측 파도 ${x.n}건 · 발생률 월 ${x.r.toFixed(2)}`],['',`이 값이면 3개월 안: 세계 → 심각 ${pdPct(pg)}, 한국 → 경계 ${pdPct(pk)}`],...(u?[['',`계산에 쓴 값 ${u.r}: ${u.note}`]]:[])],
+      on:()=>{ g.setAttribute('x1',ch.X(x.t)); g.setAttribute('x2',ch.X(x.t)); g.setAttribute('visibility','visible'); }, off:()=>g.setAttribute('visibility','hidden')}); });
 }
 /** 단계 상승 확률 패널 안의 '파도 발생률의 변화' 묶음 */
 function pdWaveBlock(E){
@@ -2577,17 +2591,15 @@ function pdEscCurve(E){
   const e=rows[12].mid; let gy=Y(e.g), ky=Y(e.k); if(Math.abs(gy-ky)<16){ const c=(gy+ky)/2, d=gy>=ky?8:-8; gy=c+d; ky=c-d; }
   s+=`<text x="${X(12)+8}" y="${gy+4}" style="font-size:12px;fill:var(--ink)">세계 → 심각 ${pdPct(e.g)}</text><text x="${X(12)+8}" y="${ky+4}" style="font-size:12px;fill:var(--ink)">한국 → 경계 ${pdPct(e.k)}</text>`;
   s+=`<line id="pdEscX" x1="0" x2="0" y1="${Tp}" y2="${H-B}" style="stroke:var(--ink-3);stroke-dasharray:2 3" visibility="hidden"/>`;
-  rows.forEach(r=>{ const x0=X(Math.max(0,r.m-.5)), x1=X(Math.min(12,r.m+.5)); s+=`<rect class="pdEscHit" data-m="${r.m}" x="${x0}" y="${Tp}" width="${x1-x0}" height="${H-Tp-B}" style="fill:transparent"/>`; });
+  rows.forEach(r=>{ const x0=X(Math.max(0,r.m-.5)), x1=X(Math.min(12,r.m+.5)); s+=`<rect class="pdEscHit" data-m="${r.m}" data-ys="${Y(r.mid.g).toFixed(1)},${Y(r.mid.k).toFixed(1)}" x="${x0}" y="${Tp}" width="${x1-x0}" height="${H-Tp-B}" style="fill:transparent"/>`; });
   s+='</svg>';
   return {svg:s,rows,X};
 }
 function pdEscWire(box,rows,X){
   const g=box.querySelector('#pdEscX');
   box.querySelectorAll('.pdEscHit').forEach(el=>{ const r=rows[+el.dataset.m];
-    const show=ev=>{ g.setAttribute('x1',X(r.m)); g.setAttribute('x2',X(r.m)); g.setAttribute('visibility','visible');
-      showTip(ev,[['b',`${r.m}개월 안`],['',`세계 → 심각 ${pdPct(r.mid.g)} (범위 ${pdPct(r.lo.g)}~${pdPct(r.hi.g)})`],['',`한국 → 경계 ${pdPct(r.mid.k)} (범위 ${pdPct(r.lo.k)}~${pdPct(r.hi.k)})`]]); };
-    el.addEventListener('pointerenter',show); el.addEventListener('pointermove',moveTip);
-    el.addEventListener('pointerleave',()=>{ hideTip(); g.setAttribute('visibility','hidden'); }); });
+    colTip(el,{lines:()=>[['b',`${r.m}개월 안`],['',`세계 → 심각 ${pdPct(r.mid.g)} (범위 ${pdPct(r.lo.g)}~${pdPct(r.hi.g)})`],['',`한국 → 경계 ${pdPct(r.mid.k)} (범위 ${pdPct(r.lo.k)}~${pdPct(r.hi.k)})`]],
+      on:()=>{ g.setAttribute('x1',X(r.m)); g.setAttribute('x2',X(r.m)); g.setAttribute('visibility','visible'); }, off:()=>g.setAttribute('visibility','hidden')}); });
 }
 /* 3개월 확률의 민감도: 값 하나만 낮게·높게 바꿈 */
 function pdEscTornado(E,f,T,title){
@@ -2926,7 +2938,7 @@ function pdScIdx(S){
     s+=`<path d="M${ax},${ay} Q${mx},${my+bend} ${bx},${by}" style="fill:none;stroke:var(--ink-2);stroke-width:1.3;stroke-dasharray:3 3" marker-end="url(#pdScAr)"/><circle cx="${ax}" cy="${ay}" r="3" style="fill:var(--ink-2)"/>
       <g class="pdScLk" data-n="${l.n}" style="cursor:pointer"><circle cx="${mx}" cy="${my+bend/2}" r="9" style="fill:var(--panel);stroke:var(--ink);stroke-width:1.2"/><text x="${mx}" y="${my+bend/2+4}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:var(--ink)">${l.n}</text></g>`; });
   s+=`<line class="pdScCh" x1="0" x2="0" y1="${top}" y2="${y2+rh}" style="stroke:var(--ink-2);stroke-width:1;visibility:hidden"/>`;
-  D.forEach((d,i)=>{ const x0=i?(X(D[i-1])+X(d))/2:L, x1=i<D.length-1?(X(d)+X(D[i+1]))/2:L+PW; s+=`<rect class="pdScHv" data-i="${i}" data-x="${X(d)}" x="${x0}" y="${top}" width="${x1-x0}" height="${y2+rh-top}" style="fill:transparent"/>`; });
+  D.forEach((d,i)=>{ const x0=i?(X(D[i-1])+X(d))/2:L, x1=i<D.length-1?(X(d)+X(D[i+1]))/2:L+PW, ys=rows.flatMap(r=>T.series.map(se=>Y(r.y,r.v[se.id][i]).toFixed(1))); s+=`<rect class="pdScHv" data-i="${i}" data-x="${X(d)}" data-ys="${ys}" x="${x0}" y="${top}" width="${x1-x0}" height="${y2+rh-top}" style="fill:transparent"/>`; });
   return s+'</svg>';
 }
 function pdScCost(S){
@@ -2953,14 +2965,14 @@ function pdScScale(S,cost){
     pdScEndLabels([{t:'지금 제도 '+lab(r.neg),y:Y(mid(r.neg).at(-1))+4},{t:'복원력 '+lab(r.pos),y:Y(mid(r.pos).at(-1))+4}],13).forEach(o=>{ s+=`<text x="${L+PW+8}" y="${o.y}" style="font-size:11px;fill:var(--ink-2)">${pdEsc(o.t)}</text>`; }); });
   const bot=top+8+3*rh+2*g;
   s+=`<line class="pdScCh" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--ink-2);stroke-width:1;visibility:hidden"/>`;
-  D.forEach((d,i)=>{ const x0=i?(X(D[i-1])+X(d))/2:L, x1=i<D.length-1?(X(d)+X(D[i+1]))/2:L+PW; s+=`<rect class="pdScHv" data-i="${i}" data-x="${X(d)}" x="${x0}" y="${top}" width="${x1-x0}" height="${bot-top}" style="fill:transparent"/>`; });
+  const mid3=set=>set.length===3?set[1]:set[0];
+  D.forEach((d,i)=>{ const x0=i?(X(D[i-1])+X(d))/2:L, x1=i<D.length-1?(X(d)+X(D[i+1]))/2:L+PW, ys=rows.flatMap(r=>[r.Y(mid3(r.neg)[i]),r.Y(mid3(r.pos)[i])].map(v=>v.toFixed(1))); s+=`<rect class="pdScHv" data-i="${i}" data-x="${X(d)}" data-ys="${ys}" x="${x0}" y="${top}" width="${x1-x0}" height="${bot-top}" style="fill:transparent"/>`; });
   pdScScale.rows=rows; pdScScale.fmt=fmt;
   return s+'</svg>';
 }
 function pdScWireHover(root,tipRows){ const ch=root.querySelector('.pdScCh');
   root.querySelectorAll('.pdScHv').forEach(el=>{ const i=+el.dataset.i;
-    el.addEventListener('pointerenter',ev=>{ ch.setAttribute('x1',el.dataset.x); ch.setAttribute('x2',el.dataset.x); ch.style.visibility='visible'; showTip(ev,tipRows(i)); });
-    el.addEventListener('pointermove',moveTip); el.addEventListener('pointerleave',()=>{ ch.style.visibility='hidden'; hideTip(); }); }); }
+    colTip(el,{lines:()=>tipRows(i), on:()=>{ ch.setAttribute('x1',el.dataset.x); ch.setAttribute('x2',el.dataset.x); ch.style.visibility='visible'; }, off:()=>{ ch.style.visibility='hidden'; }}); }); }
 function pdScTrendRender(){
   const S=DATA.cyberPandemic?.apoc_scenario, T=S?.trend, box=$('#pdScTrend'); if(!T||!box) return;
   const C=T.cost, cost=pdScCost(S), D=T.days, sw=(id,on)=>`<svg width="34" height="10" aria-hidden="true" style="vertical-align:middle"><line x1="1" x2="33" y1="5" y2="5" style="${PD_SC_LS[id]}"/></svg>`;
