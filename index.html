@@ -986,9 +986,9 @@ function drawShape(g, kind, r, color, filled){
 /* ---------- 상태와 필터 ---------- */
 // 끝 날짜는 자료 기준일(NOW)이 속한 달의 말일. 고정 날짜를 두면 갱신 때 새 사건이 연표·목록에서 빠진다
 const NOW_END=(()=>{const [y,m]=NOW.split('-').map(Number); const d=new Date(Date.UTC(y,m,0)); return d.toISOString().slice(0,10);})();
-// 최근 6개월: 자료 기준일에서 6개월 전 같은 날부터(그 달에 그날이 없으면 말일). 기준일을 올리면 함께 움직인다
-const M6_START=(()=>{const [y,m,d]=NOW.split('-').map(Number); const last=new Date(Date.UTC(y,m-6,0)).getUTCDate(); return new Date(Date.UTC(y,m-7,Math.min(d,last))).toISOString().slice(0,10);})();
-const PERIODS={all:['2022-10-01',NOW_END,'전체'], m6:[M6_START,NOW_END,'최근 6개월'], y2023:['2023-01-01','2023-12-31','2023'], y2024:['2024-01-01','2024-12-31','2024'], y2025:['2025-01-01','2025-12-31','2025'], y2026:['2026-01-01',NOW_END,'2026']};
+// 최근 n개월: 자료 기준일에서 n개월 전 같은 날부터(그 달에 그날이 없으면 말일). 기준일을 올리면 함께 움직인다
+const monthsAgo=n=>{const [y,m,d]=NOW.split('-').map(Number); const last=new Date(Date.UTC(y,m-n,0)).getUTCDate(); return new Date(Date.UTC(y,m-1-n,Math.min(d,last))).toISOString().slice(0,10);};
+const PERIODS={all:['2022-10-01',NOW_END,'전체'], m3:[monthsAgo(3),NOW_END,'최근 3개월'], m6:[monthsAgo(6),NOW_END,'최근 6개월'], y2023:['2023-01-01','2023-12-31','2023'], y2024:['2024-01-01','2024-12-31','2024'], y2025:['2025-01-01','2025-12-31','2025'], y2026:['2026-01-01',NOW_END,'2026']};
 const S={sort:'date', period:'all', view:'both', dom:'all', ai:false, q:'', zoom:1, sel:null, tab:'tl', shown:60, links:true, surge:true, surgeSel:null};
 function inFilter(e){
   const [a,b]=PERIODS[S.period];
@@ -1243,7 +1243,7 @@ function initFilters(){
 }
 // 여섯 줄 연표 보기 상태 주소: #timeline-chart|list[-2023..2026][-kr|intl] (기간 '전체'·지역 '한국과 세계'는 생략)
 function tlTabShow(){ $('#tlView').hidden=S.tab!=='tl'; $('#tblView').hidden=S.tab!=='tbl'; }
-function tlHash(){ history.replaceState(null,'','#timeline-'+(S.tab==='tbl'?'list':'chart')+(S.period==='all'?'':S.period==='m6'?'-6m':'-'+S.period.slice(1))+(S.view==='both'?'':'-'+S.view)+(S.dom==='all'?'':'-'+S.dom)+(S.tab==='tbl'&&S.sort==='added'?'-added':'')); }
+function tlHash(){ history.replaceState(null,'','#timeline-'+(S.tab==='tbl'?'list':'chart')+(S.period==='all'?'':/^m\d$/.test(S.period)?'-'+S.period.slice(1)+'m':'-'+S.period.slice(1))+(S.view==='both'?'':'-'+S.view)+(S.dom==='all'?'':'-'+S.dom)+(S.tab==='tbl'&&S.sort==='added'?'-added':'')); }
 function refreshTL(){ if(S.tab==='tl') renderTimeline(); else { renderTable(); $('#fCount').textContent=`표시 ${EV.filter(inFilter).length}건 / 전체 ${EV.length}건`; } }
 $('#fAi')?.addEventListener('change',e=>{S.ai=e.target.checked; refreshTL();});
 let qT; $('#fQ')?.addEventListener('input',e=>{ clearTimeout(qT); qT=setTimeout(()=>{S.q=e.target.value.trim(); S.shown=60; refreshTL();},200); });
@@ -5317,7 +5317,7 @@ function routeHash(){
     if(/^kr[ps]-/.test(id)&&(DATA.krPlan||DATA.krStrategy)){ chapRender('rresp'); const el=document.getElementById(id), f=el?.closest('.fold'); if(f) foldSet(f,true); if(go(el)){ const again=()=>{ const e2=document.getElementById(id); if(!e2) return; const g=e2.closest('.fold'); if(g&&!g.classList.contains('open')) foldSet(g,true); e2.scrollIntoView({block:'start'}); }; setTimeout(again,450); setTimeout(again,1500); return; } }
     if(id.startsWith('kl-')&&DATA.krLaws?.articles.some(a=>a.id===id.slice(3))){ klFocus(id.slice(3)); return; }
   } else if(typeof BYID!=='undefined'&&BYID.has(id)){ select(id,true); return; }
-  else if(PAGE==='main'&&/^timeline-(chart|list)(-\d{4}|-6m)?(-(kr|intl))?(-(security|safety|frontier|sovereignty))?(-added)?$/.test(id)){ const [,t,y,,r,,dm]=id.match(/^timeline-(chart|list)(?:-(\d{4}|6m))?(-(kr|intl))?(-(security|safety|frontier|sovereignty))?(-added)?$/); S.tab=t==='list'?'tbl':'tl'; S.sort=/-added$/.test(id)?'added':'date'; S.period=y==='6m'?'m6':y&&PERIODS['y'+y]?'y'+y:'all'; S.view=r||'both'; S.dom=dm||'all'; initFilters(); tlTabShow(); refreshTL(); go($('#timeline')); return; }
+  else if(PAGE==='main'&&/^timeline-(chart|list)(-\d{4}|-[36]m)?(-(kr|intl))?(-(security|safety|frontier|sovereignty))?(-added)?$/.test(id)){ const [,t,y,,r,,dm]=id.match(/^timeline-(chart|list)(?:-(\d{4}|[36]m))?(-(kr|intl))?(-(security|safety|frontier|sovereignty))?(-added)?$/); S.tab=t==='list'?'tbl':'tl'; S.sort=/-added$/.test(id)?'added':'date'; S.period=/^[36]m$/.test(y||'')?'m'+y[0]:y&&PERIODS['y'+y]?'y'+y:'all'; S.view=r||'both'; S.dom=dm||'all'; initFilters(); tlTabShow(); refreshTL(); go($('#timeline')); return; }
   else if(PAGE==='main'&&/^surge(-\d+)?$/.test(id)&&DATA.triggers?.items?.length){ const n=+(id.split('-')[1]||0); if(n>0&&n<=DATA.triggers.items.length){ surgeFocus(n-1); } else { S.surge=true; renderTimeline(); go($('#surgeBox')); } return; }
   else { const m=id.match(/^debt-(.+)$/); if(m&&DATA.debtClasses){ let v=m[1]; const rm=v.match(/^(kr|intl|cmp)(?:-(.+))?$/); if(rm){ DEBT.region=rm[1]; DEBT.sel=null; v=rm[2]||''; } if(v==='2026'||v==='all') DEBT.scope=v; else if(DATA.debtClasses.some(c=>c.k===v)) DEBT.sel=v; renderDebt(); go($('#debtPanel')); return; } }
   go(document.getElementById(id));
