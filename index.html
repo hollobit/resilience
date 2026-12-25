@@ -3676,8 +3676,8 @@ function renderOutages(){
   $('#outNote').textContent=D.note||'';
   dataList({state:OUT,items:L,table:'#outTbl',count:'#outCount',more:'#outMore',search:'#outQ',
     seg:['#outRegion',[['all','전체'],['kr','국내'],['intl','해외']],'region',v=>setHash('routage--'+v)],
-    selects:[['#outSector','sector',[['all','모든 분야'],...SEC_ORDER.filter(id=>L.some(o=>OUT_SEC_ID[o.sector]===id)).map(id=>['sec:'+id,'분야 표: '+SEC_NAME[id]]),...SEC.map(x=>[x,x])]],['#outKind','kind',[['all','모든 중단 유형'],...KK.map(k=>[k,OUT_KIND[k]])]]],
-    filter:o=>(OUT.region==='all'||outReg(o)===OUT.region)&&outSecOk(o)&&(OUT.kind==='all'||o.kind===OUT.kind),
+    selects:[['#outSector','sector',[['all','모든 분야'],...SEC.map(x=>[x,x])]],['#outKind','kind',[['all','모든 중단 유형'],...KK.map(k=>[k,OUT_KIND[k]])]]],
+    filter:o=>(OUT.region==='all'||outReg(o)===OUT.region)&&(OUT.sector==='all'||o.sector===OUT.sector)&&(OUT.kind==='all'||o.kind===OUT.kind),
     text:o=>[o.title,o.scope_ko,o.basis,o.sector,REGION_NAME[o.region]].join(' '),
     sort:(p,q)=>q.date.localeCompare(p.date), rowId:o=>'out-'+o.id,
     cols:[['날짜',o=>fmtD(o.date),{class:'num',style:'white-space:nowrap'}],
@@ -3690,13 +3690,8 @@ function renderOutages(){
       ['복구',o=>OUT_ST[o.status]||o.status,{style:'white-space:nowrap'}]]});
 }
 /* 서비스 중단(routage): 분야 간 의존(분야별 장의 SEC_DEP)과 실제 중단 사건. 중단 사건 분야 이름을 분야 id에 대응시킨다 */
-// 중단 사건의 분야 표기(분석자 정리, 표기가 여러 가지)를 분야 id로. 두 분야에 걸친 표기(공공·금융·응급·공공·교통·행정·통신·정부 등)는 넣지 않는다
-const OUT_SEC_ID={'통신·클라우드':'telecom','클라우드':'telecom','통신(위성)':'telecom',
-  '에너지·기반시설':'power','에너지':'power','전력':'power','에너지·원자력':'power','에너지·수도':'power','에너지·공과금 서비스':'power',
-  '의료':'health','금융':'finance','금융·SaaS':'finance','미디어·콘텐츠':'broadcast',
-  '물류·교통':'transport','교통':'transport','교통·항만':'transport','물류':'transport','우편·물류':'transport',
-  '공공':'public','공공(지자체)':'public','국방':'defense'};
-const outSecOk=o=>OUT.sector==='all'||(OUT.sector.startsWith('sec:')?OUT_SEC_ID[o.sector]===OUT.sector.slice(4):o.sector===OUT.sector);
+// 중단 사건 분야(정해진 목록 scripts/validate-res.mjs OUTAGE_SECTORS) → 「분야별 복원력」 분야 id. 목록의 나머지(IT 서비스·유통·서비스·제조·교육·기타)는 대응 분야가 없다
+const OUT_SEC_ID={'통신·클라우드':'telecom','에너지·기반시설':'power','의료':'health','금융':'finance','미디어·콘텐츠':'broadcast','물류·교통':'transport','공공':'public','국방':'defense'};
 function renderOutDep(){ const tb=$('#outDep'); if(!tb||!DATA.outages) return; tb.replaceChildren(); const L=DATA.outages.items;
   const durTxt=hh=>hh==null?'—':hh<48?Math.round(hh)+'시간':(Math.round(hh/24*10)/10)+'일';
   const hr=h('tr',null,h('thead',null,tb)); ['분야','실제 중단 사건','기간 중앙값','이 분야가 멈추면 함께 멈출 수 있는 분야','이 분야가 기대는 분야'].forEach(c=>h('th',null,hr,c));
@@ -3704,10 +3699,10 @@ function renderOutDep(){ const tb=$('#outDep'); if(!tb||!DATA.outages) return; t
   for(const id of SEC_ORDER){ const A=L.filter(o=>OUT_SEC_ID[o.sector]===id), d=A.map(o=>o.dur_h).filter(v=>typeof v==='number');
     const down=SEC_DEP.filter(([a])=>a===id).map(([,b])=>SEC_NAME[b]), up=SEC_DEP.filter(([,b])=>b===id).map(([a])=>SEC_NAME[a]);
     const tr=h('tr',null,body); const c0=h('td',{style:'white-space:nowrap;font-weight:600'},tr); h('a',{href:'#rsector--'+id},c0,SEC_NAME[id]);
-    const c1=h('td',null,tr); if(A.length){ const a=h('a',{href:'#'},c1,`${A.length}건`); a.addEventListener('click',ev=>{ ev.preventDefault(); OUT.sector='sec:'+id; const se=$('#outSector'); if(se) se.value=OUT.sector; OUT.region='all'; OUT.kind='all'; OUT.shown=80; renderOutages(); $('#outList').scrollIntoView({behavior:'smooth',block:'start'}); }); } else c1.append('사례 없음');
+    const c1=h('td',null,tr); if(A.length){ const a=h('a',{href:'#'},c1,`${A.length}건`); a.addEventListener('click',ev=>{ ev.preventDefault(); OUT.sector=A[0].sector; OUT.region='all'; OUT.kind='all'; OUT.shown=80; renderOutages(); $('#outList').scrollIntoView({behavior:'smooth',block:'start'}); }); } else c1.append('사례 없음');
     h('td',{style:'white-space:nowrap'},tr,d.length?durTxt(median(d)):'—'); h('td',null,tr,down.join(', ')||'—'); h('td',null,tr,up.join(', ')||'—'); }
   const n9=L.filter(o=>OUT_SEC_ID[o.sector]).length;
-  $('#outDepNote').textContent=`분야 간 의존은 「분야별 복원력」 장의 분석자 정리(앞 분야가 멈추면 뒤 분야가 멈춘다)입니다. 중단 사건 ${L.length}건 가운데 9개 분야에 대응하는 ${n9}건을 셌고, 유통·제조·교육 등과 두 분야에 걸친 표기(공공·금융, 응급·공공 등)는 뺐습니다. 의존 사슬의 위쪽(전력·통신)일수록 멈추면 번지는 범위가 넓은데, 전력은 기록이 꽤 쌓였지만 통신은 아직 적습니다. 실제로 다른 분야까지 번졌는지는 사건 요약만으로 확인하지 못했습니다. 건수를 누르면 아래 목록이 그 분야로 걸러집니다.`; }
+  $('#outDepNote').textContent=`분야 간 의존은 「분야별 복원력」 장의 분석자 정리(앞 분야가 멈추면 뒤 분야가 멈춘다)입니다. 중단 사건 ${L.length}건 가운데 9개 분야에 대응하는 ${n9}건을 셌고, 대응 분야가 없는 IT 서비스·유통·서비스·제조·교육·기타는 뺐습니다. 분야는 정해진 13개로 묶었고, 두 분야에 걸친 사건은 실제로 멈춘 기능 쪽에 넣었습니다(예: 911 출동 지령은 공공). 의존 사슬의 위쪽(전력·통신)일수록 멈추면 번지는 범위가 넓은데, 전력은 기록이 꽤 쌓였지만 통신은 아직 적습니다. 실제로 다른 분야까지 번졌는지는 사건 요약만으로 확인하지 못했습니다. 건수를 누르면 아래 목록이 그 분야로 걸러집니다.`; }
 /* ---------- 복원력으로 본 사고 (rclass) ----------
    자료: DATA.resClass (build.mjs가 scripts/res-class.mjs 규칙과 res-incidents.json res 판정으로 본편 사고 전부를 분류)
    축: 기능 피해(i) · 무너진 단계(ph, 여럿) · 피해 범위(sc) · 중단 원인(ca, 기능 중단만) · 허용 시간(rto, 기준 있는 분야만) */
