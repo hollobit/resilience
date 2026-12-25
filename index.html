@@ -526,6 +526,16 @@ h2:hover .anc,h3:hover .anc,h4:hover .anc,.anc:focus{opacity:1}
 .ob-row{display:grid;grid-template-columns:110px 1fr 60px;gap:10px;align-items:center;margin:5px 0;font-size:13px}
 .ob-bar{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--grid)}
 .ob-bar span{display:block;height:100%;min-width:1px}
+.ob-click{cursor:pointer}
+.ob-row>span>.ob-click,.ob-row .note>.ob-click{text-decoration:underline dotted;text-underline-offset:3px}
+.ob-click:hover{filter:brightness(.88)}
+.ob-click:focus-visible,.ob-click.on{outline:2px solid var(--ink);outline-offset:1px}
+.ob-bar>.ob-click:focus-visible,.ob-bar>.ob-click.on{outline-offset:-2px}
+.ob-row .note>.ob-click.on,.ob-row>span>.ob-click.on{outline:none;font-weight:700;color:var(--ink)}
+.ob-det{margin:8px 0 14px;padding:10px 12px;border:1px solid var(--grid);border-left:3px solid var(--ink);border-radius:4px}
+.ob-det-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ob-det-h b{margin-right:auto}
+.ob-det-t{max-height:min(420px,60vh);overflow:auto}
 .ob-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink-2);margin:4px 0 10px}
 .ob-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .ob-h{font-size:12px;color:var(--ink-3);margin:12px 0 2px}
@@ -3631,6 +3641,45 @@ function renderTF(){
   }
 }
 
+/* ---------- 서비스 중단(routage) 막대 상세 ----------
+   「무엇이 멈췄고 왜 멈췄나」의 분야·중단 유형 막대나 비율을 누르면 그 줄 바로 아래에 사건 내역을 펼친다.
+   주소: #routage--sec-<분야>[-kr|-intl] · #routage--kind-<중단 유형>[-kr|-intl]. 동적 내용에는 h3·h4를 쓰지 않는다(anchorize). */
+const OUT_DET={by:null,val:null,reg:'all'};
+const outDetOn=(by,val,reg)=>OUT_DET.by===by&&OUT_DET.val===val&&OUT_DET.reg===reg;
+const outDetHash=()=>`routage--${OUT_DET.by==='sector'?'sec':'kind'}-${OUT_DET.val}${OUT_DET.reg==='all'?'':'-'+OUT_DET.reg}`;
+const outDetItems=()=>DATA.outages.items.filter(o=>o[OUT_DET.by]===OUT_DET.val&&(OUT_DET.reg==='all'||outReg(o)===OUT_DET.reg)).sort((p,q)=>q.date.localeCompare(p.date));
+// 누를 수 있는 요소로 만든다(마우스·키보드). 다시 누르면 닫힌다
+function outDetBtn(el,by,val,reg,label){
+  el.classList.add('ob-click'); el.setAttribute('role','button'); el.tabIndex=0; el.setAttribute('aria-label',label+' 사건 내역 보기');
+  Object.assign(el.dataset,{obBy:by,obVal:val,obReg:reg}); el.setAttribute('aria-expanded',String(outDetOn(by,val,reg)));
+  const act=()=>{ hideTip(); if(outDetOn(by,val,reg)) outDetClose(); else { Object.assign(OUT_DET,{by,val,reg}); setHash(outDetHash()); outDetDraw(); } };
+  el.addEventListener('click',ev=>{ ev.stopPropagation(); act(); });
+  el.addEventListener('keydown',ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); ev.stopPropagation(); act(); } });
+}
+function outDetClose(){ Object.assign(OUT_DET,{by:null,val:null,reg:'all'}); setHash('routage'); outDetDraw(); }
+function outDetDraw(){
+  const cb=$('#outComp'); if(!cb) return null; $('#outDet')?.remove();
+  cb.querySelectorAll('.ob-click').forEach(e=>{ const on=outDetOn(e.dataset.obBy,e.dataset.obVal,e.dataset.obReg); e.classList.toggle('on',on); e.setAttribute('aria-expanded',String(on)); });
+  if(!OUT_DET.by) return null;
+  const row=[...cb.querySelectorAll('.ob-row')].find(r=>[...r.querySelectorAll('.ob-click')].some(e=>outDetOn(e.dataset.obBy,e.dataset.obVal,e.dataset.obReg))); if(!row) return null;
+  const A=outDetItems(), isSec=OUT_DET.by==='sector', durs=A.map(o=>o.dur_h).filter(v=>typeof v==='number');
+  const durTxt=hh=>hh<48?Math.round(hh)+'시간':(Math.round(hh/24*10)/10)+'일';
+  const box=h('div',{id:'outDet',class:'ob-det',role:'region','aria-label':'선택한 막대의 사건 내역'}); row.after(box);
+  const hd=h('div',{class:'ob-det-h'},box); h('b',null,hd,`${{all:'국내·해외',kr:'국내',intl:'해외'}[OUT_DET.reg]} · ${isSec?OUT_DET.val:OUT_KIND[OUT_DET.val]} ${A.length}건`);
+  const lk=h('button',{type:'button',class:'btn'},hd,'아래 목록에서 검색·거르기'); lk.addEventListener('click',()=>{ Object.assign(OUT,{region:OUT_DET.reg,sector:isSec?OUT_DET.val:'all',kind:isSec?'all':OUT_DET.val,q:'',shown:80}); const q=$('#outQ'); if(q) q.value=''; renderOutages(); landOn($('#outList')); });
+  const x=h('button',{type:'button',class:'btn'},hd,'닫기'); x.addEventListener('click',()=>{ const {by,val,reg}=OUT_DET; outDetClose(); [...cb.querySelectorAll('.ob-click')].find(e=>e.dataset.obBy===by&&e.dataset.obVal===val&&e.dataset.obReg===reg)?.focus({preventScroll:true}); });
+  // 요약: 분야를 골랐으면 중단 유형별, 유형을 골랐으면 분야별 건수
+  const key=isSec?'kind':'sector', cnt=new Map(); A.forEach(o=>cnt.set(o[key],(cnt.get(o[key])||0)+1));
+  h('p',{class:'note'},box,[...cnt].sort((p,q)=>q[1]-p[1]).map(([k,n])=>`${isSec?OUT_KIND[k]||k:k} ${n}건`).join(' · ')+(durs.length?` · 중단 기간 중앙값 ${durTxt(median(durs))}(기간이 공개된 ${durs.length}건)`:' · 기간이 공개된 사건 없음'));
+  const wrap=h('div',{class:'ob-det-t',tabindex:0},box), tb=h('table',{class:'kcmp',style:'min-width:680px'},wrap), hr=h('tr',null,h('thead',null,tb));
+  ['날짜','지역','사건','멈춘 것',isSec?'중단 유형':'분야','기간','복구'].forEach(t=>h('th',null,hr,t)); const body=h('tbody',null,tb);
+  for(const o of A){ const tr=h('tr',null,body); h('td',{class:'num',style:'white-space:nowrap'},tr,fmtD(o.date)); regionCell(h('td',{style:'white-space:nowrap'},tr),o.region);
+    evLink(h('td',null,tr),o.id,o.title); h('td',null,tr,o.scope_ko); h('td',null,tr,isSec?OUT_KIND[o.kind]||o.kind:o.sector); h('td',null,tr,o.dur_ko||'—'); h('td',{style:'white-space:nowrap'},tr,OUT_ST[o.status]||o.status); }
+  return row;
+}
+// 주소로 열기. 모르는 분야·유형이면 false
+function outDetOpen(by,val,reg){ if(!DATA.outages?.items.some(o=>o[by]===val&&(reg==='all'||outReg(o)===reg))) return false;
+  Object.assign(OUT_DET,{by,val,reg}); const row=outDetDraw(); if(!row) return false; setTimeout(()=>landOn(row),30); return true; }
 /* ---------- 서비스 중단 사건 (routage) ----------
    자료: res-incidents.json의 outage 관점(본편 사고에서 추출, 분야·유형·기간은 사건 요약 기준 분석자 정리) */
 const OUT_KIND={preventive:'스스로 내림·선제 차단',encrypt:'랜섬웨어·악성코드 마비',ddos:'디도스',destroy:'삭제·파괴',other:'기타',unknown:'원인 미공개'};
@@ -3651,16 +3700,19 @@ function renderOutages(){
   tile(`${pc(L.filter(o=>o.status==='ongoing'||o.status==='partial').length,L.length)}%`,'요약 시점에 복구가 덜 된 사건',`수작업으로 버틴 사건 ${L.filter(o=>o.manual).length}건`);
   // 구성비: 지역별 중단 유형·분야
   const cb=$('#outComp'); cb.replaceChildren(); const KK=Object.keys(OUT_KIND);
-  $('#outCompNote').textContent='막대 길이는 그 지역 중단 사건 안의 비율입니다. 해외는 주요 사건 위주로 모아 건수가 아닌 구성비만 비교합니다.';
+  $('#outCompNote').textContent='막대 길이는 그 지역 중단 사건 안의 비율입니다. 해외는 주요 사건 위주로 모아 건수가 아닌 구성비만 비교합니다. 막대나 비율을 누르면 그 사건 내역이 바로 아래에 펼쳐지고, 분야 이름을 누르면 국내·해외를 함께 봅니다.';
   h('div',{class:'ob-h'},cb,'중단 유형'); const lg=h('div',{class:'ob-leg'},cb); KK.forEach((k,i)=>{ const s=h('span',null,lg); h('i',{style:`background:var(--ink);opacity:${OUT_OP[i]}`},s); s.append(OUT_KIND[k]); });
   for(const [r,nm,A] of RG){ const row=h('div',{class:'ob-row'},cb); const lb=h('span',null,row); h('span',{class:'dot',style:`background:var(${r==='kr'?'--c-kri':'--c-ini'});margin-right:6px`},lb); lb.append(nm);
     const bar=h('div',{class:'ob-bar'},row); KK.forEach((k,i)=>{ const n=A.filter(o=>o.kind===k).length; if(!n) return; const sp=h('span',{style:`width:${n/A.length*100}%;background:var(--ink);opacity:${OUT_OP[i]}`},bar);
-      sp.addEventListener('pointerenter',ev=>showTip(ev,[['b',`${nm} · ${OUT_KIND[k]}`],['',`${pc(n,A.length)}% (${n}건)`]])); sp.addEventListener('pointermove',moveTip); sp.addEventListener('pointerleave',hideTip); });
+      sp.addEventListener('pointerenter',ev=>showTip(ev,[['b',`${nm} · ${OUT_KIND[k]}`],['',`${pc(n,A.length)}% (${n}건)`]])); sp.addEventListener('pointermove',moveTip); sp.addEventListener('pointerleave',hideTip); outDetBtn(sp,'kind',k,r,`${nm} ${OUT_KIND[k]} ${n}건`); });
     h('span',{class:'note'},row,`${A.length}건`); }
   const SEC=[...new Set(L.map(o=>o.sector))].sort((a,b)=>L.filter(o=>o.sector===b).length-L.filter(o=>o.sector===a).length);
   h('div',{class:'ob-h'},cb,'분야 (지역 안 비율)');
-  for(const sc of SEC){ const row=h('div',{class:'ob-row',style:'grid-template-columns:110px 1fr 1fr'},cb); h('span',null,row,sc);
-    for(const [r,nm,A] of RG){ const n=A.filter(o=>o.sector===sc).length; const w=h('div',{style:'display:flex;align-items:center;gap:6px'},row); const bb=h('div',{class:'ob-bar',style:'flex:1'},w); h('span',{style:`width:${pc(n,A.length)}%;background:var(${r==='kr'?'--c-kri':'--c-ini'})`},bb); h('span',{class:'note',style:'width:58px'},w,`${nm} ${pc(n,A.length)}%`); } }
+  for(const sc of SEC){ const row=h('div',{class:'ob-row',style:'grid-template-columns:110px 1fr 1fr'},cb); const sl=h('span',null,row); outDetBtn(h('span',null,sl,sc),'sector',sc,'all',`${sc} 국내·해외`);
+    for(const [r,nm,A] of RG){ const n=A.filter(o=>o.sector===sc).length; const w=h('div',{style:'display:flex;align-items:center;gap:6px'},row); const bb=h('div',{class:'ob-bar',style:'flex:1'},w); h('span',{style:`width:${pc(n,A.length)}%;background:var(${r==='kr'?'--c-kri':'--c-ini'})`},bb); const pt=h('span',{class:'note',style:'width:58px'},w); const pl=h('span',null,pt,`${nm} ${pc(n,A.length)}%`);
+      if(n){ outDetBtn(bb,'sector',sc,r,`${nm} ${sc} ${n}건`); outDetBtn(pl,'sector',sc,r,`${nm} ${sc} ${n}건`); pl.tabIndex=-1;
+        bb.addEventListener('pointerenter',ev=>showTip(ev,[['b',`${nm} · ${sc}`],['',`${pc(n,A.length)}% (${n}건) · 누르면 내역`]])); bb.addEventListener('pointermove',moveTip); bb.addEventListener('pointerleave',hideTip); } } }
+  outDetDraw();
   // 중단 기간: 로그 눈금 점 분포
   const db=$('#outDur'); db.replaceChildren(); const W=Math.max(560,db.clientWidth||700), PX=40, H=118, ys={kr:38,intl:82};
   const lx=v=>PX+(Math.log10(Math.max(1,v))/Math.log10(2400))*(W-PX-16);
@@ -5491,6 +5543,7 @@ function routeHash(){
     m=id.match(/^rclass--f-([a-z]+-[a-z0-9]+|held)$/); if(m&&DATA.resClass){ Object.assign(RC,{imp:'all',ph:'all',region:'all',sc:'all',src:'all',flag:m[1],shown:80}); renderRcList(); go($('#rcList')); return; }
     m=id.match(/^rclass--([A-EUN]|all)-(anticipate|withstand|recover|adapt|none|all)(?:-(kr|intl))?$/); if(m&&DATA.resClass){ Object.assign(RC,{imp:m[1],ph:m[2],region:m[3]||'all',sc:'all',src:'all',flag:'all',shown:80}); renderRcList(); go($('#rcList')); return; }
     m=id.match(/^rirrev--(all|kr|intl|ur-[a-z0-9-]+)$/); if(m&&DATA.irrev){ if(m[1].startsWith('ur-')){ IR.ur=(DATA.threats?.unacceptable||[]).some(u=>u.id===m[1])?m[1]:'all'; IR.region='all'; } else IR.region=m[1]; renderIrrev(); go($('#irList')); return; }
+    m=id.match(/^routage--(sec|kind)-(.+?)(?:-(kr|intl))?$/); if(m&&DATA.outages&&outDetOpen(m[1]==='sec'?'sector':'kind',m[2],m[3]||'all')) return;
     m=id.match(/^routage--(all|kr|intl)$/); if(m&&DATA.outages){ OUT.region=m[1]; renderOutages(); go($('#outList')); return; }
     m=id.match(/^rassess--(metrics|requirements|methods|techniques)$/); if(m&&typeof AS!=='undefined'){ AS.tab=m[1]; renderAssess(); go($('#rassess')); return; }
     m=id.match(/^tr-(.+)$/); if(m&&DATA.threats?.threats.some(t=>t.id===m[1])){ TR.sel=m[1]; TR.open=m[1]; renderThreats(); go(document.getElementById(id)); return; }
