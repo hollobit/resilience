@@ -1074,7 +1074,7 @@ function renderTimeline(){
   const secOf=e=>e.sec||'기타', incs=split?shown.filter(e=>e.track===incL.track):[];
   const secN=new Map(); for(const e of incs) secN.set(secOf(e),(secN.get(secOf(e))||0)+1);
   const secs=[...secN].sort((p,q)=>(p[0]==='기타')-(q[0]==='기타')||q[1]-p[1]);
-  const LL=split?[...secs.map(([k])=>({...incL,key:'sec:'+k,sec:k,name:k})),...LANES.filter(l=>!/incident$/.test(l.track)&&shown.some(e=>e.track===l.track))]:LANES;
+  const LL=split?[...secs.map(([k])=>({...incL,key:'sec:'+k,sec:k,name:k})),...LANES.filter(l=>!S.secOnly&&!/incident$/.test(l.track)&&shown.some(e=>e.track===l.track))]:LANES;   // S.secOnly: 책자(expand.js)는 사고 줄만
   labels.parentNode.classList.toggle('split',split); renderSecNote(split,incL,incs,secs);
   const lanes=LL.map(l=>{
     const items=shown.filter(e=>e.track===l.track&&(!l.sec||secOf(e)===l.sec)).sort((p,q)=>p.t-q.t);
