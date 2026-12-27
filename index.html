@@ -436,6 +436,11 @@ ol.pri .cd .law{color:var(--serious);font-weight:600}
 .kcmp td{vertical-align:top;padding:8px;border-bottom:1px solid var(--rule);line-height:1.55}
 .kcmp td:first-child{font-weight:600;white-space:nowrap}
 .kcmp td.gapc{background:var(--wash);}
+.kcmp.gr{min-width:860px}.kcmp.gr th:not(:first-child){text-align:center;padding:6px 3px}.kcmp.gr td{padding:4px 3px}.kcmp.gr td:first-child{padding-left:8px}.kcmp.gr tr>:first-child:not(.gr-g){position:sticky;left:0;background:var(--panel);z-index:1}
+.kcmp.gr .gr-g{font-size:11.5px;color:var(--ink-3);padding-top:12px;font-weight:500}.gr-c{text-align:center}
+.gr-b{all:unset;cursor:pointer;box-sizing:border-box;min-width:28px;padding:3px 4px;border-radius:4px}.gr-b:hover{background:var(--wash)}.gr-b:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.gr-2{background:var(--wash)}.gr-2 .gr-b{color:var(--ink);font-size:15px}.gr-1 .gr-b{color:var(--ink-2);font-size:15px}.gr-0 .gr-b{color:var(--ink-3)}.gr-sum td{font-weight:600}
+.gr-d{border-bottom:1px solid var(--rule);padding:8px 0}.gr-d summary{cursor:pointer}.gr-d ul{margin:8px 0;padding-left:4px;list-style:none}.gr-d li{padding:3px 6px;line-height:1.6;border-radius:4px}.gr-d li.gr-on{background:var(--wash)}.gr-m{display:inline-block;width:1em}
 .refs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .refs button{all:unset;cursor:pointer;font-size:11px;padding:1px 6px;border:1px solid var(--rule);border-radius:3px;color:var(--ink-2);white-space:nowrap}
 .refs button:hover,.refs button:focus-visible{border-color:var(--ink);color:var(--ink)}
@@ -2708,7 +2713,29 @@ function renderPandGaps(){
   pdWireEv(box);
 }
 /* ---------- 「AI 사이버 팬데믹 판별」 국민 대비 안내 비교(#pdGuide) — data/cyber-pandemic.json nations.guide (유사점·차이점·한국 과제는 분석자 정리) ----------
-   동적 내용에는 h3·h4를 쓰지 않는다. 주소: #pd-gd-<행 번호> */
+   동적 내용에는 h3·h4를 쓰지 않는다. 주소: #pd-gd-<행 번호>, 상세 수칙은 #pd-gr-<수칙 id>(nations.guide.rules) */
+const GR_LV={2:['●','구체적'],1:['○','항목만'],0:['·','없음']};
+/* 나라 × 수칙 표. 칸을 누르면 아래 수칙별 펼침(details)이 열린다. 책자는 details를 모두 펴므로 따로 처리하지 않는다 */
+function pdGuideRules(Q){
+  const lv=(r,k)=>r.cells[k]?.v||0, cnt=(k,v)=>Q.items.filter(r=>lv(r,k)===v).length;
+  let g='';
+  const rows=Q.items.map(r=>{ const head=r.g!==g?`<tr><td colspan="${Q.cols.length+1}" class="gr-g">${pdEsc(r.g)}</td></tr>`:''; g=r.g;
+    return head+`<tr><td><button type="button" class="gr-b gr-t" data-gr="${pdEsc(r.id)}">${pdEsc(r.t)}</button></td>${Q.cols.map(c=>{ const v=lv(r,c.k), tip=`${c.c} · ${r.t}: ${r.cells[c.k]?.d||'읽은 문서에 없음'}`;
+      return `<td class="gr-c gr-${v}"><button type="button" class="gr-b" data-gr="${pdEsc(r.id)}" data-gc="${c.k}" title="${pdEsc(tip)}" aria-label="${pdEsc(`${c.c} ${r.t} ${GR_LV[v][1]}`)}">${GR_LV[v][0]}</button></td>`; }).join('')}</tr>`; }).join('');
+  const dets=Q.items.map(r=>{ const has=Q.cols.filter(c=>r.cells[c.k]).sort((a,b)=>lv(r,b.k)-lv(r,a.k)), no=Q.cols.filter(c=>!r.cells[c.k]);
+    return `<details id="pd-gr-${pdEsc(r.id)}" class="gr-d"><summary><b>${pdEsc(r.t)}</b> <span class="note">구체적 ${has.filter(c=>lv(r,c.k)===2).length} · 항목만 ${has.filter(c=>lv(r,c.k)===1).length} · 없음 ${no.length}</span></summary><ul>${has.map(c=>{ const x=r.cells[c.k];
+      return `<li data-gc="${c.k}"><span class="gr-m">${GR_LV[x.v][0]}</span> <b>${pdEsc(c.c)}</b> ${pdEsc(x.d)} <a class="note" href="${pdEsc(x.u)}" target="_blank" rel="noopener">${c.k==='th'?'보도':'원문'} ↗</a></li>`; }).join('')}</ul>${no.length?`<p class="note">읽은 문서에 없음: ${no.map(c=>pdEsc(c.c)).join(', ')}</p>`:''}</details>`; }).join('');
+  return `<p style="margin-top:22px"><b>어떤 수칙을 얼마나 자세히 적었나</b></p><p>${pdEsc(Q.intro)}</p>
+   <p class="note">● 양·방법까지 구체적 &nbsp; ○ 항목만 있음 &nbsp; · 읽은 문서에 없음</p>
+   <div class="tbl-wrap"><table class="kcmp gr"><thead><tr><th>수칙</th>${Q.cols.map(c=>`<th>${pdEsc(c.c)}</th>`).join('')}</tr></thead><tbody>${rows}<tr class="gr-sum"><td>구체적으로 적은 수칙</td>${Q.cols.map(c=>`<td class="gr-c">${cnt(c.k,2)}</td>`).join('')}</tr></tbody></table></div>
+   <ul style="padding-left:18px">${Q.reading.map(t=>`<li>${pdEsc(t)}</li>`).join('')}</ul>
+   <p style="margin-top:16px"><b>수칙별 나라 비교</b></p>${dets}<p class="note">${pdEsc(Q.limits)}</p>`;
+}
+function pdGuideOpen(id,c){
+  const el=document.getElementById('pd-gr-'+id); if(!el) return;
+  el.open=true; document.querySelectorAll('#pdGuide .gr-on').forEach(x=>x.classList.remove('gr-on'));
+  const li=c&&el.querySelector(`li[data-gc="${c}"]`); li?.classList.add('gr-on'); landOn(li||el,'center');
+}
 function renderPandGuide(){
   const G=DATA.cyberPandemic?.nations?.guide, box=$('#pdGuide'); if(!G||!box) return;
   const refs=x=>[(x.ev||[]).map(id=>`<a href="#" data-ev="${pdEsc(id)}">본편 사건</a>`).join(' · '),x.sources?.length?pdSrc(x.sources):''].filter(Boolean).join(' · ');
@@ -2717,9 +2744,12 @@ function renderPandGuide(){
   const wrap='white-space:normal';
   box.innerHTML=`<p>${pdEsc(G.lead)}</p>
    <div class="tbl-wrap"><table class="kcmp" style="min-width:980px"><thead><tr><th>나라</th><th>버틸 기간</th><th>현금·결제</th><th>안내의 틀</th><th>특징</th><th>원문</th></tr></thead><tbody>${G.rows.map((r,i)=>`<tr id="pd-gd-${i}"><td>${pdEsc(r.c)}<div class="note" style="font-weight:400">${pdEsc(r.when)}</div></td><td style="${wrap}">${pdEsc(r.days)}</td><td style="${wrap}">${pdEsc(r.pay)}</td><td style="${wrap}">${pdEsc(r.frame)}</td><td style="${wrap}">${pdEsc(r.d)}${refs(r)?`<div class="note">${r.sources?.length?'보도·사건':'사건'}: ${refs(r)}</div>`:''}</td><td style="${wrap};min-width:170px">${origs(r)}</td></tr>`).join('')}</tbody></table></div>
+   ${G.rules?pdGuideRules(G.rules):''}
+   <p style="margin-top:22px"><b>전체로 보면</b></p>
    ${pdGrid(320,pdCard('비슷한 점',ul(G.same))+pdCard('다른 점',ul(G.diff)))}
    ${pdGrid(320,pdCard('기업·기반시설에 요구하는 것',`<ul style="margin:0;padding-left:18px">${G.org.map(o=>`<li><b>${pdEsc(o.t)}</b> ${pdEsc(o.d)} <span class="note">${refs(o)}</span></li>`).join('')}</ul>`)+pdCard('한국이 할 일(판단)',ul(G.kr)+`<div class="note">${pdSrc(G.kr_src)}</div>`))}
    <p class="note">${pdEsc(G.limits)} 기준일 ${pdEsc(fmtD(G.date))}.</p>`;
+  box.querySelectorAll('[data-gr]').forEach(b=>b.addEventListener('click',()=>pdGuideOpen(b.dataset.gr,b.dataset.gc)));
   pdWireEv(box);
 }
 /* ---------- 「AI 사이버 팬데믹 판별」 연결 분석: 본편 지표 연결(main_links)·유출 정보 재활용(reuse)·공격 표면(surface_pandemic)·한국 대응 체계 구조 문제(kr_structural) ----------
@@ -5503,6 +5533,7 @@ function gsBuild(){
       for(const h of P.health) add('AI 사이버 팬데믹',h.name,h.org,[h.criteria.join(' '),h.covid,h.take].join(' '),go('pd-'+h.id));
       for(const o of P.outbreaks) add('AI 사이버 팬데믹',o.name,o.date,[o.fact,o.why].join(' '),go('pd-case-'+o.id));
       (P.nations?.guide?.rows||[]).forEach((r,i)=>add('국민 대비 안내',r.c,r.when,[r.days,r.pay,r.frame,r.d,'현금 비축 행동요령'].join(' '),go('pd-gd-'+i)));
+      (P.nations?.guide?.rules?.items||[]).forEach(r=>add('국민 대비 수칙',r.t,r.g,[...Object.values(r.cells).map(x=>x.d),'행동요령 수칙'].join(' '),go('pd-gr-'+r.id)));
       if(P.apocalypse){ add('AI 사이버 팬데믹','사이버 아포칼립스와의 관계','cyber apocalypse',[P.apocalypse.define.text,P.apocalypse.reading].join(' '),go('pdApoc'));
         for(const b of P.apocalypse.bridges) add('사이버 아포칼립스',b.name,b.now,[b.d,b.sig].join(' '),go('pd-apoc-'+b.id));
         const ST=P.apocalypse.storm; if(ST){ add('AI 사이버 팬데믹','퍼펙트 스톰과 AI 사이버 팬데믹','perfect storm',[ST.lead,ST.now,...ST.relation.map(r=>r.t+' '+r.d)].join(' '),go('pdStorm')); for(const f of ST.fronts) add('퍼펙트 스톰',f.name,f.pd,[f.ms,f.here,f.now].join(' '),go('pd-st-'+f.id)); for(const v of ST.voices?.items||[]) add('퍼펙트 스톰 발언',v.who,v.role,[v.phrase,v.said,v.where,v.date].join(' '),go('pd-st-v-'+v.id)); } }
