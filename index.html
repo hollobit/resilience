@@ -3329,6 +3329,18 @@ function renderBeyondScen(){
   $('#bsDet').querySelectorAll('a[data-ev]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); openEv(a.dataset.ev); }));
   $('#bsFix').innerHTML=`<thead><tr><th>기존 위험관리</th><th>무엇이 빗나가나</th><th>바꿀 것</th></tr></thead><tbody>${D.fix.map(r=>`<tr><td style="white-space:normal">${bsEsc(r.practice)}</td><td>${bsEsc(r.miss)}</td><td>${bsEsc(r.change)}</td></tr>`).join('')}</tbody>`;
 }
+/* 허용할 수 없는 위험(rthreat)의 실제 사례. 복구 불가 피해(irrev.ur)와 별도로 res-threats.json unacceptable[].cases에 적은 사건을 보여 준다.
+   되살릴 수 있지만 멈춘 것 자체가 피해인 위험(선제 중단)에 쓴다. */
+const UR_KIND={contain:'탐지 뒤 스스로 내림',pre:'침해 없이 미리 내림'};
+// 실제 사례가 있는 위험인가: 되돌릴 수 없는 피해가 이어졌거나, 공격을 받고 멈춘 사례가 있는 것
+function urReal(u){ return (DATA.irrev?.items||[]).some(o=>o.ur===u.id)||(u.cases||[]).some(c=>c.kind==='contain'); }
+function urCases(u,box){ const A=u.cases||[]; if(!A.length) return;
+  const pv=(DATA.outages?.items||[]).filter(o=>o.kind==='preventive'), ai=pv.filter(o=>o.air==='tool').length;
+  const p=h('p',{class:'note'},box); p.append(`「서비스 중단 사건」에서 조직이 스스로 내린 중단은 ${pv.length}건이고, 그중 공격에 AI가 쓰였다고 적힌 것은 ${ai}건입니다. `); h('a',{href:'#routage--kind-preventive'},p,'스스로 내린 중단 보기 →');
+  h('p',{style:'font-weight:600;margin:8px 0 4px'},box,`대표 사례 ${A.length}건`);
+  const w=h('div',{class:'tbl-wrap',style:'overflow-x:auto'},box), tb=h('table',{class:'kcmp'},w), hr=h('tr',null,h('thead',null,tb)); ['사건','멈춘 서비스','기간','AI라고 본 근거','버틴 방법과 결과'].forEach(x=>h('th',null,hr,x)); const b=h('tbody',null,tb);
+  for(const k of Object.keys(UR_KIND)){ const L=A.filter(c=>c.kind===k); if(!L.length) continue; h('td',{colspan:'5',class:'note'},h('tr',null,b),UR_KIND[k]);
+    for(const c of L){ const r=h('tr',null,b); h('a',{href:MAIN_URL+'#'+encodeURIComponent(c.ev)},h('td',{style:'min-width:150px;white-space:normal'},r),c.name); for(const v of [c.fn,c.dur,c.ai,c.hold]) h('td',{style:'min-width:120px;white-space:normal'},r,v); } } }
 /* ---------- 위협·위험·사고 (res-threats.json) ---------- */
 const TR={cat:'all',ring:'all',sector:'all',q:'',sel:null,open:null};
 const TR_SEC={telecom:'통신',aidc:'AI 데이터센터',power:'전력',health:'의료',finance:'금융',broadcast:'방송',transport:'교통',public:'공공·행정',defense:'국방'};
@@ -3372,6 +3384,7 @@ function renderThreats(){
     const kv=h('dl',{class:'kv'},c); const row=(k,v)=>{ if(!v||(Array.isArray(v)&&!v.length)) return; h('dt',null,kv,k); const dd=h('dd',null,kv); if(Array.isArray(v)){ const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); v.forEach(x=>h('li',null,ul,x)); } else dd.append(v); };
     row('피해',u.harm_ko); row('허용할 수 없는 이유',u.why_ko);
     if(u.basis?.length){ h('dt',null,kv,'근거 규범'); const dd=h('dd',null,kv); const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); u.basis.forEach(b=>{ const li=h('li',null,ul); if(/^https?:/.test(b.url||'')) h('a',{href:b.url,target:'_blank',rel:'noopener'},li,b.name); else li.append(b.name); if(b.note_ko) li.append(' — '+b.note_ko); }); }
+    if(u.cases?.length){ h('dt',null,kv,'실제 사례'); urCases(u,h('dd',null,kv)); }
     row('조기 경보 지표',u.tripwires_ko); row('막는 장치',u.controls_ko); row('한국의 빈칸',u.kr_gap_ko); if(u.verify_notes) h('p',{class:'note'},c,'확인 메모: '+u.verify_notes); }
   // 관련 사고
   const ti=$('#trInc'); ti.replaceChildren(); const r0=h('tr',null,h('thead',null,ti)); ['날짜','사고','위협','출처'].forEach(x=>h('th',null,r0,x)); const tb=h('tbody',null,ti);
@@ -3622,7 +3635,7 @@ function renderIrrev(){
   tile(`${pc(L.filter(o=>o.status==='confirmed').length,L.length)}%`,'기관·회사가 확인한 피해','나머지는 일부 확인이거나 공격자 공개');
   tile(`${L.filter(o=>o.ai).length}건`,'AI가 쓰였다고 적힌 사건','요약에 AI 사용·정황이 적힌 것');
   // 허용할 수 없는 위험별
-  const ub=$('#irUr'); ub.replaceChildren(); $('#irUrNote').textContent='「위협·위험·사고」 장에서 정의한 허용할 수 없는 위험 13개에 실제 사건을 이었습니다. 한 사건은 가장 가까운 위험 하나에만 잇고, 억지로 잇지 않았습니다. 이름을 누르면 아래 목록이 그 위험으로 걸러집니다.';
+  const ub=$('#irUr'); ub.replaceChildren(); $('#irUrNote').textContent=`「위협·위험·사고」 장에서 정의한 허용할 수 없는 위험 ${UR.length}개에 실제 사건을 이었습니다. 한 사건은 가장 가까운 위험 하나에만 잇고, 억지로 잇지 않았습니다. 이름을 누르면 아래 목록이 그 위험으로 걸러집니다. 선제 중단으로 생긴 마비는 서비스를 다시 켤 수 있어 여기에는 0건이고, 사례는 「위협·위험·사고」 장에 있습니다.`;
   const mx=Math.max(1,...UR.map(u=>L.filter(o=>o.ur===u.id).length));
   for(const u of UR){ const A=L.filter(o=>o.ur===u.id); const row=h('div',{class:'ob-row',style:'grid-template-columns:minmax(180px,280px) 1fr 70px'},ub);
     const b=h('button',{type:'button',class:'linkish',style:'text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer'+(A.length?'':';color:var(--ink-3)')},row,u.name_ko); b.addEventListener('click',()=>{ IR.ur=u.id; IR.region='all'; IR.shown=80; setHash('rirrev--'+u.id); renderIrrev(); $('#irList').scrollIntoView({behavior:'smooth',block:'start'}); });
@@ -3655,7 +3668,7 @@ function renderIrrev(){
 }
 /* 복구 불가 피해(rirrev): 아직 사례가 없는 허용할 수 없는 위험과 그 조기 경보 지표(res-threats.json tripwires_ko) */
 function renderIrWatch(){ const box=$('#irWatch'); if(!box||!DATA.irrev) return; box.replaceChildren(); const L=DATA.irrev.items, UR=DATA.threats?.unacceptable||[];
-  const none=UR.filter(u=>!L.some(o=>o.ur===u.id));
+  const none=UR.filter(u=>!urReal(u));
   $('#irWatchNote').textContent=`허용할 수 없는 위험 ${UR.length}개 가운데 ${none.length}개는 아직 본편 사고에서 사례가 나오지 않았습니다. 사례가 나오기 전에 볼 조기 경보 지표와 한국의 빈칸을 「위협·위험·사고」 장에서 옮겼습니다. 지표는 분석자 정리이며, 지금 값은 이 대시보드가 추적하지 않습니다.`;
   for(const u of none){ const row=h('div',{class:'lawrow'},box); const t=h('b',null,row); const a=h('a',{href:'#un-'+u.id},t,u.name_ko); a.addEventListener('click',ev=>{ ev.preventDefault(); chapRender('rthreat'); showChap('rthreat'); const el=document.getElementById('un-'+u.id); if(el){ el.open=true; setHash('un-'+u.id); setTimeout(()=>el.scrollIntoView({block:'center'}),40); } });
     const tw=Array.isArray(u.tripwires_ko)?u.tripwires_ko:(u.tripwires_ko?[u.tripwires_ko]:[]); if(tw.length) h('span',null,row,'조기 경보: '+tw.join(' · '));
@@ -5101,7 +5114,7 @@ const CHAP_TILES={
     t(`${T.length}개`,'정리한 위협',`분류 ${D.categories.length}개`);
     t(`${T.filter(x=>x.ring==='kr').length}개`,'국내에서 이미 발생',`해외 발생 ${T.filter(x=>x.ring==='intl').length} · 시연 ${T.filter(x=>x.ring==='demo').length} · 전망 ${T.filter(x=>x.ring==='horizon').length}`);
     t(`${pctOf(T.filter(x=>x.trend==='up'||x.trend==='new').length,T.length)}%`,'커지거나 새로 생긴 위협','추세는 분석자 판단');
-    const hit=U.filter(u=>L.some(o=>o.ur===u.id)).length; t(`${hit} / ${U.length}`,'현실이 된 허용할 수 없는 위험','「복구할 수 없는 피해 사건」 장과 연결'); },
+    const hit=U.filter(urReal).length, ir=U.filter(u=>L.some(o=>o.ur===u.id)).length; t(`${hit} / ${U.length}`,'현실이 된 허용할 수 없는 위험',`되돌릴 수 없는 피해 ${ir}개, 선제 중단 마비 ${hit-ir}개`); },
   rclass:t=>{ const R=DATA.resClass; if(!R) return; const L=R.items, n=L.length, c=i=>L.filter(o=>o.i===i).length, A=L.filter(o=>o.i==='A');
     t(`${n}건`,'분류한 본편 사고',`분석자 판정 ${L.filter(o=>o.src==='analyst').length}건, 나머지는 규칙`);
     t(`${pctOf(c('A')+c('B'),n)}%`,'기능이 멈추거나 왜곡된 사고',`중단 ${c('A')} · 왜곡·탈취 ${c('B')}`);
