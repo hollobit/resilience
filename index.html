@@ -3340,7 +3340,7 @@ function urCases(u,box){ const A=u.cases||[]; if(!A.length) return;
   h('p',{style:'font-weight:600;margin:8px 0 4px'},box,`대표 사례 ${A.length}건`);
   const w=h('div',{class:'tbl-wrap',style:'overflow-x:auto'},box), tb=h('table',{class:'kcmp'},w), hr=h('tr',null,h('thead',null,tb)); ['사건','멈춘 서비스','기간','AI라고 본 근거','버틴 방법과 결과'].forEach(x=>h('th',null,hr,x)); const b=h('tbody',null,tb);
   for(const k of Object.keys(UR_KIND)){ const L=A.filter(c=>c.kind===k); if(!L.length) continue; h('td',{colspan:'5',class:'note'},h('tr',null,b),UR_KIND[k]);
-    for(const c of L){ const r=h('tr',null,b); h('a',{href:MAIN_URL+'#'+encodeURIComponent(c.ev)},h('td',{style:'min-width:150px;white-space:normal'},r),c.name); for(const v of [c.fn,c.dur,c.ai,c.hold]) h('td',{style:'min-width:120px;white-space:normal'},r,v); } } }
+    for(const c of L){ const r=h('tr',null,b); h('a',{href:MAIN_URL+'#'+encodeURIComponent(c.ev)},h('td',{style:'min-width:130px;white-space:normal'},r),c.name); for(const v of [c.fn,c.dur,c.ai,c.hold]) h('td',{style:'min-width:90px;white-space:normal'},r,v); } } }
 /* ---------- 위협·위험·사고 (res-threats.json) ---------- */
 const TR={cat:'all',ring:'all',sector:'all',q:'',sel:null,open:null};
 const TR_SEC={telecom:'통신',aidc:'AI 데이터센터',power:'전력',health:'의료',finance:'금융',broadcast:'방송',transport:'교통',public:'공공·행정',defense:'국방'};
@@ -3384,7 +3384,7 @@ function renderThreats(){
     const kv=h('dl',{class:'kv'},c); const row=(k,v)=>{ if(!v||(Array.isArray(v)&&!v.length)) return; h('dt',null,kv,k); const dd=h('dd',null,kv); if(Array.isArray(v)){ const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); v.forEach(x=>h('li',null,ul,x)); } else dd.append(v); };
     row('피해',u.harm_ko); row('허용할 수 없는 이유',u.why_ko);
     if(u.basis?.length){ h('dt',null,kv,'근거 규범'); const dd=h('dd',null,kv); const ul=h('ul',{style:'margin:0;padding-left:18px'},dd); u.basis.forEach(b=>{ const li=h('li',null,ul); if(/^https?:/.test(b.url||'')) h('a',{href:b.url,target:'_blank',rel:'noopener'},li,b.name); else li.append(b.name); if(b.note_ko) li.append(' — '+b.note_ko); }); }
-    if(u.cases?.length){ h('dt',null,kv,'실제 사례'); urCases(u,h('dd',null,kv)); }
+    if(u.cases?.length){ h('dt',null,kv,'실제 사례'); urCases(u,h('dd',{style:'min-width:0'},kv)); }
     row('조기 경보 지표',u.tripwires_ko); row('막는 장치',u.controls_ko); row('한국의 빈칸',u.kr_gap_ko); if(u.verify_notes) h('p',{class:'note'},c,'확인 메모: '+u.verify_notes); }
   // 관련 사고
   const ti=$('#trInc'); ti.replaceChildren(); const r0=h('tr',null,h('thead',null,ti)); ['날짜','사고','위협','출처'].forEach(x=>h('th',null,r0,x)); const tb=h('tbody',null,ti);
